@@ -1,0 +1,83 @@
+# isokit sources: the specification spine
+
+Written 2026-12-05 (M0). **Imported** means the text is on disk and was read for this project; **not fetched** means a URL
+is recorded and nothing was downloaded. Nothing here quotes a specification at length; `ROADMAP.md` anchors cite clauses
+by number. No layout, number or magic comes from memory: a row that needs one waits for its source.
+
+## How the sources were reached
+
+- `primarysource` MCP `iso_docs` and `iso_search` (2026-12-05): ISO 9660 is not in the `iso` catalogue; the only hit for
+  "9660" is ISO/IEC 10149:1995 section 3, which cites ISO 9660:1988 as a normative reference. ECMA-119 lives in the
+  `ecma` catalogue, which has no MCP tool in this session, so the extraction on disk was read directly.
+- `D:\code\iso9660` (the Python reader): `PLAN.md`, `ROADMAP.md` and `docs/sources.md` were read for the source history;
+  their facts are repeated here with their dates, not re-measured.
+- `D:\reference` and `D:\data\primarysource` were searched by file name for El Torito, Rock Ridge, SUSP and Joliet:
+  nothing (2026-12-05, repeating the Python project's search of 2026-11-17 and 2026-11-18).
+
+## ECMA-119, 5th edition, December 2024: imported
+
+- Authority for M1. Ecma's landing page, <https://ecma-international.org/publications-and-standards/standards/ecma-119/>,
+  said (per the Python project, read 2026-11-17) that this edition was developed to be technically identical with
+  ISO/IEC 9660:2023. The joint ISO/IEC 9660:2023 (IEC publication 82521, CHF 204) is not on disk; its webstore stub has no
+  body. The 6th edition (December 2025) is free on the same site and was compared with the 5th at 10.1.5 only (the Python
+  project's note). The edition this crate cites is the 5th.
+- File: `D:\reference\ecma\119-5.pdf`, 2 230 005 bytes, sha256
+  `60c83ce438ac1c367b82ecf60d8e0ac9d54b40843d62c1f19b80700dc4c19389` (recomputed 2026-12-05, equal to the Python
+  project's record). Extraction: `D:\reference\ecma\119-5.json`, 88 pages, 254 sections (pypdf 6.12.2, numbered-heading
+  segmenter). Section ids below are that extraction's. Tables were flattened by the extractor; the field offsets in
+  Table 4 and Table 8 were read as byte positions (BP) and cross-checked against the per-field clauses 9.4.x and 10.1.x.
+- Ref form: `ecma:119@5§<clause>`. The PDF and its extraction stay on that volume, not in this repository.
+
+| Clause read | Used by | Note |
+|---|---|---|
+| 7.1.2, 7.2.1, 7.2.2, 7.3 | `vd.block-size`, `vd.scan`, `sysarea.read` | sector 2 048 or larger; blocks `2^(n+9)` not larger than the sector; system area is sectors 0 to 15; descriptors start at sector 16 |
+| 7.4.1 to 7.4.6 | `file.read`, `file.ear-offset`, `file.interleaved` | an extent is consecutive blocks; the extended attribute record comes first, file data after it; interleaved mode is 7.4.3 |
+| 7.5.1, 7.6 | `file.multi-extent` | a file is one or more sections, each named by a record of the same directory, in order |
+| 7.7.1, 7.7.2 | `vd.scan` | descriptor kinds; one or more primary descriptors, then optional others, ended by one or more terminators |
+| 7.8.1.1 to 7.8.1.4, 7.8.2.1 to 7.8.2.3 | `dir.walk` | a directory is one file section; records do not cross a logical sector and the rest of a sector is (00); the first two records are 0x00 (self) and 0x01 (parent); the hierarchy is at most eight levels (primary and supplementary) |
+| 7.9.1, 7.9.2, 7.9.4 | `pt.read` | path table record order and the occurrences |
+| 8.1 to 8.3 | `vd.both-byte-order` | 8.2.2 LE, 8.2.3 BE, 8.2.4 both (LE then BE, four bytes); 8.3.2 to 8.3.4 the same for 32 bits (eight bytes for both) |
+| 8.4.3, 8.4.4, 8.5.1, 8.5.2, 8.6 | `path.lookup`, `vd.text-fields` | separator 1 is (2E), separator 2 is (3B); a file identifier is name, `.`, extension, `;`, version 1 to 32 767; directory identifiers 0x00 and 0x01 |
+| 9.1.1 to 9.1.4 | `vd.scan` | Table 1; type 0 boot, 1 primary, 2 supplementary or enhanced, 3 partition, 4 to 254 reserved, 255 terminator; `CD001`; version |
+| 9.2 | `vd.boot-record`, `eltorito.catalog` | boot record frame: boot system identifier BP 8 to 39, boot identifier BP 40 to 71, system use BP 72 to 2 048; the text does not define the El Torito catalog |
+| 9.3 | `vd.scan` | terminator frame |
+| 9.4.1 to 9.4.31 | `vd.pvd`, `vd.datetime` | Table 4 positions; both-byte-order fields; path table locations (L little-endian, M big-endian); the 34-byte root record at BP 157 to 190; Table 5 date and time; file structure version at BP 882 |
+| 9.5 | `vd.supplementary` | supplementary (version 1) and enhanced (version 2) descriptors: volume flags BP 8, escape sequences BP 89 to 120 |
+| 10.1.1 to 10.1.14, 10.3 | `dir.record`, `dir.walk`, `path.lookup` | Table 8, flags in Table 10, the padding byte when LEN_FI is even, record order |
+| 10.4 | `pt.read` | Table 11 |
+| 10.5 | `dir.ear` | extended attribute record (read as a heading only) |
+| 11.2, 11.3 | none | levels of interchange; a reader accepts any level |
+| 8.5.1 NOTE | `dir.xa` | names CD-ROM XA as reference [3]; not located |
+| 15.5.3 ¶20 (Annex C) | `joliet.detect` | the Python project recorded that this annex calls itself a faithful copy of Microsoft's Joliet Specification, 1995, and names IEEE P1281 and P1282 (version 1.12, 1994) without their entry layouts; **not re-read here** |
+
+Local policy that is not in the text, so a caller is not surprised: the logical sector is fixed at 2 048 bytes and a
+block above 2 048 is refused (`vd.block-size`); a descriptor scan stops after 64 descriptors; a directory over 16 MiB is
+refused (`hostile.caps`); a name lookup compares ASCII case-insensitively and ignores the version.
+
+## The four documents the text only names: not fetched
+
+Dates and sizes are the Python project's observations of 2026-11-17 and 2026-11-18, third-party copies, none fetched by
+either project. Fetching is owner decision D2.
+
+| Document | Needed by | Where a copy answered (per the Python project) | State |
+|---|---|---|---|
+| System Use Sharing Protocol (SUSP), IEEE P1281, version 1.12, 1994 | `rrip.susp` | an Internet Archive mirror of the old Young Minds file, 74 471 bytes (URL not recorded there); `https://standards.ieee.org/standard/1281-1994.html` returned 404; `https://standards.ieee.org/ieee/1281/7166/` is an HTML catalogue page | **not fetched, unread** |
+| Rock Ridge Interchange Protocol (RRIP), IEEE P1282, version 1.12, 1994 | `rrip.names`, `rrip.posix`, `rrip.symlink`, `rrip.relocation` | `https://people.freebsd.org/~emaste/rrip112.pdf`, 91 635 bytes; bitsavers, 174 807 bytes (a different file; URL not recorded there); `https://standards.ieee.org/ieee/1282/7167/` is an HTML catalogue page | **not fetched, unread** |
+| "El Torito" Bootable CD-ROM Format Specification, Version 1.0, Phoenix Technologies and IBM, 25 January 1995 | `eltorito.catalog`, `eltorito.efi` | 74 514 bytes from bitsavers, a MIT course page and a University of Washington course page (URLs not recorded there); Intel's old copy returned 403 | **not fetched, unread** |
+| Joliet Specification: CD-ROM Recording Spec ISO 9660:1988, Extensions for Unicode, Version 1, Microsoft, 1995 | `joliet.detect`, `joliet.names` | Annex C of ECMA-119 5th reproduces it (see the table above); no separate copy found | **Annex C not re-read here** |
+
+Until a row's document is read, the row stays `[open]` and its stub is ignored. No escape sequence, entry signature,
+catalog field offset or platform id is stated anywhere in this repository from memory.
+
+## What was observed about real images
+
+Nothing was opened. `../vmlinuxkit/docs/inputs.md` section 5 (read 2026-12-05; not edited) lists Alpine 3.25.0 virt
+(68 MB), Debian 13.8 netinst (758 MB, "hybrid ISO 9660"), the Debian amd64 `mini.iso` (64 MB) and others with their
+checksum files, and says which of them carry Rock Ridge or El Torito was not read. The real-input rows in `ROADMAP.md`
+(R1 to R5) wait on the owner.
+
+## Not read
+
+- ISO/IEC 9660:2023 itself, UDF (ECMA-167 is on disk as `D:\reference\ecma\167-3` and is `udfvol`'s), the CD-ROM XA
+  specification, and ECMA-119 clauses 10.5 (extended attribute records), 7.9 and 7.10 beyond their headings.
+- Any real ISO. Every M1 test volume is built by `tests/common/mod.rs` from the clauses above.

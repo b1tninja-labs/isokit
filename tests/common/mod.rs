@@ -1,0 +1,120 @@
+//! A volume builder written from ECMA-119 clauses 8, 9.4 and 10.1, independent of the reader.
+#![allow(dead_code, clippy::cast_possible_truncation)]
+
+pub const SECTOR: usize = 2048;
+
+pub fn b16(v: u16) -> [u8; 4] {
+    let (l, b) = (v.to_le_bytes(), v.to_be_bytes());
+    [l[0], l[1], b[0], b[1]]
+}
+
+pub fn b32(v: u32) -> [u8; 8] {
+    let (l, b) = (v.to_le_bytes(), v.to_be_bytes());
+    [l[0], l[1], l[2], l[3], b[0], b[1], b[2], b[3]]
+}
+
+/// One directory record (10.1.1, Table 8).
+pub fn rec(extent: u32, len: u32, flags: u8, id: &[u8]) -> Vec<u8> {
+    rec_with(extent, len, flags, id, 0, &[])
+}
+
+pub fn rec_with(extent: u32, len: u32, flags: u8, id: &[u8], ear: u8, su: &[u8]) -> Vec<u8> {
+    let pad = usize::from(id.len() % 2 == 0);
+    let mut total = 33 + id.len() + pad + su.len();
+    let su_pad = total % 2;
+    total += su_pad;
+    let mut r = vec![0u8; total];
+    r[0] = total as u8;
+    r[1] = ear;
+    r[2..10].copy_from_slice(&b32(extent));
+    r[10..18].copy_from_slice(&b32(len));
+    r[18..25].copy_from_slice(&[126, 12, 5, 1, 2, 3, 0]);
+    r[25] = flags;
+    r[28..32].copy_from_slice(&b16(1));
+    r[32] = id.len() as u8;
+    r[33..33 + id.len()].copy_from_slice(id);
+    let s = 33 + id.len() + pad;
+    r[s..s + su.len()].copy_from_slice(su);
+    r
+}
+
+/// Lay records into 2 048-byte sectors; a record that does not fit starts the next sector (7.8.1.2).
+pub fn dir_extent(records: &[Vec<u8>]) -> Vec<u8> {
+    let mut out = Vec::new();
+    for r in records {
+        let used = out.len() % SECTOR;
+        if used + r.len() > SECTOR {
+            out.resize(out.len() + SECTOR - used, 0);
+        }
+        out.extend_from_slice(r);
+    }
+    out.resize(out.len().div_ceil(SECTOR).max(1) * SECTOR, 0);
+    out
+}
+
+pub fn pvd(space: u32, root: &[u8]) -> Vec<u8> {
+    let mut d = vec![0u8; SECTOR];
+    d[0] = 1;
+    d[1..6].copy_from_slice(b"CD001");
+    d[6] = 1;
+    d[8..40].copy_from_slice(&[b' '; 32]);
+    d[8..13].copy_from_slice(b"LINUX");
+    d[40..72].copy_from_slice(&[b' '; 32]);
+    d[40..48].copy_from_slice(b"ISOKIT_T");
+    d[80..88].copy_from_slice(&b32(space));
+    d[120..124].copy_from_slice(&b16(1));
+    d[124..128].copy_from_slice(&b16(1));
+    d[128..132].copy_from_slice(&b16(2048));
+    d[132..140].copy_from_slice(&b32(10));
+    d[140..144].copy_from_slice(&21u32.to_le_bytes());
+    d[148..152].copy_from_slice(&22u32.to_be_bytes());
+    d[156..190].copy_from_slice(root);
+    d[881] = 1;
+    d
+}
+
+pub fn terminator() -> Vec<u8> {
+    let mut d = vec![0u8; SECTOR];
+    d[0] = 255;
+    d[1..6].copy_from_slice(b"CD001");
+    d[6] = 1;
+    d
+}
+
+pub fn pattern(n: usize) -> Vec<u8> {
+    (0..n).map(|i| (i % 251) as u8).collect()
+}
+
+pub fn pad_to_sectors(mut v: Vec<u8>) -> Vec<u8> {
+    v.resize(v.len().div_ceil(SECTOR) * SECTOR, 0);
+    v
+}
+
+pub const README: &[u8] = b"hello\n";
+pub const KERNEL_LEN: usize = 5000;
+
+/// The test volume: 16 system sectors, PVD (16), terminator (17), root (18), `BOOT` (19), `README.TXT;1`
+/// (20), `BOOT/VMLINUZ.;1` (21 to 23, 5 000 bytes of `pattern`). 24 blocks.
+pub fn volume() -> Vec<u8> {
+    let root_rec = rec(18, 2048, 2, &[0]);
+    let root = dir_extent(&[
+        rec(18, 2048, 2, &[0]),
+        rec(18, 2048, 2, &[1]),
+        rec(19, 2048, 2, b"BOOT"),
+        rec(20, README.len() as u32, 0, b"README.TXT;1"),
+    ]);
+    let boot = dir_extent(&[
+        rec(19, 2048, 2, &[0]),
+        rec(18, 2048, 2, &[1]),
+        rec(21, KERNEL_LEN as u32, 0, b"VMLINUZ.;1"),
+    ]);
+    let mut img = vec![0u8; 16 * SECTOR];
+    img.extend(pvd(24, &root_rec));
+    img.extend(terminator());
+    img.extend(root);
+    img.extend(boot);
+    img.extend(pad_to_sectors(README.to_vec()));
+    img.extend(pad_to_sectors(pattern(KERNEL_LEN)));
+    assert_eq!(img.len(), 24 * SECTOR);
+    img
+}

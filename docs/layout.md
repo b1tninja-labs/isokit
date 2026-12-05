@@ -2,7 +2,12 @@
 
 A single crate: `Cargo.toml`, `src/lib.rs`, `tests/`.
 
-- Library code lives under `src/`; keep `lib.rs` to module declarations and re-exports.
-- Integration tests live in `tests/` and use only the public API. Unit tests sit beside the code in
-  `#[cfg(test)]` modules.
+- `lib.rs` is module declarations, re-exports and the crate documentation.
+- `source.rs`: the `ByteSource` trait. `error.rs`: the one `Error`. `volume.rs`: descriptors and both-byte-order numbers.
+  `dir.rs`: directory records. `iso.rs`: `Iso`, lookup and reads.
+- Rock Ridge, El Torito and Joliet, when built, are their own modules (`susp.rs`, `rrip.rs`, `eltorito.rs`,
+  `joliet.rs`) that read the system use field and descriptors the modules above already return; none reaches into the
+  source except through `Iso`.
+- Integration tests live in `tests/` and use only the public API; `tests/common/mod.rs` builds volumes from the
+  standard's clauses. Stubs for unbuilt rows sit in `rockridge.rs`, `eltorito.rs`, `joliet.rs`, `misc.rs` and `real.rs`.
 - Lints are configured in the manifest (`[lints]`), not with `#![...]` attributes scattered in files.

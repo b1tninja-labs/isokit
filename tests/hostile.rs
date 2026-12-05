@@ -1,0 +1,83 @@
+//! The `hostile.*` rows of `ROADMAP.md`: damaged input is an error, never a panic or a huge allocation.
+#![allow(clippy::cast_possible_truncation)]
+
+mod common;
+
+use common::{SECTOR, volume};
+use isokit::Iso;
+
+/// Open, walk the tree and read every file; ignore every result, but never panic.
+fn exercise(bytes: &[u8]) {
+    let Ok(iso) = Iso::open(bytes) else { return };
+    let mut stack = vec![iso.root().clone()];
+    let mut seen = 0;
+    while let Some(dir) = stack.pop() {
+        seen += 1;
+        if seen > 64 {
+            return; // a damaged volume can point a directory at itself
+        }
+        let Ok(list) = iso.read_dir(&dir) else {
+            continue;
+        };
+        for r in list {
+            if r.is_self() || r.is_parent() {
+                continue;
+            }
+            if r.is_directory() {
+                stack.push(r);
+            } else {
+                let _ = iso.read_file(&r, 1 << 20);
+                let mut b = [0u8; 16];
+                let _ = iso.read_file_at(&r, 3, &mut b);
+            }
+        }
+    }
+    let _ = iso.lookup("BOOT/VMLINUZ");
+    let _ = iso.lookup("README.TXT");
+}
+
+#[test]
+fn hostile_every_truncation_is_handled() {
+    let img = volume();
+    for n in (0..img.len()).step_by(7) {
+        exercise(&img[..n]);
+    }
+}
+
+#[test]
+fn hostile_every_byte_of_the_metadata_sectors_can_be_damaged() {
+    let img = volume();
+    for sector in [16, 17, 18, 19] {
+        for i in 0..SECTOR {
+            for x in [0x00u8, 0xFF, 0x55, 0x01] {
+                let mut d = img.clone();
+                d[sector * SECTOR + i] = x;
+                exercise(&d);
+            }
+        }
+    }
+}
+
+#[test]
+fn hostile_noise_and_zeros_are_not_volumes() {
+    exercise(&vec![0u8; 40 * SECTOR]);
+    let mut x = 0x1234_5678u32;
+    let noise: Vec<u8> = (0..40 * SECTOR)
+        .map(|_| {
+            x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (x >> 24) as u8
+        })
+        .collect();
+    exercise(&noise);
+}
+
+#[test]
+fn hostile_a_directory_that_lists_itself_terminates() {
+    // BOOT's record in the root points back at the root extent: the walk is bounded by the caller's own
+    // stack here and by the sizes in the reader; neither loops inside the crate.
+    let mut img = volume();
+    let a = 18 * SECTOR;
+    let boot_rec_at = a + 34 + 34; // third record of the root: BOOT
+    img[boot_rec_at + 2..boot_rec_at + 10].copy_from_slice(&common::b32(18));
+    exercise(&img);
+}

@@ -1,19 +1,38 @@
 # isokit
 
-Read-only, sans-I/O reader for ISO 9660 / ECMA-119 volumes: volume descriptors, directories, Joliet, Rock Ridge and El Torito
+Read-only, sans-I/O reader for ISO 9660 / ECMA-119 volumes, built so a bootable Linux ISO can be opened and its
+kernel taken out of it. No dependencies, no `unsafe`, `#![no_std]` with `alloc`, no I/O: the caller supplies the bytes.
 
-Status: scaffold. Nothing here is implemented beyond `name()`.
+Status: M1. Reads the volume descriptor set, the primary volume descriptor, directories, files by plain ISO name, and
+bounded file reads. **Not built:** Rock Ridge names, El Torito, Joliet, multi-section files (a volume that needs them is
+read as the plain ISO 9660 volume it also is, with upper-case `NAME.EXT;1` names). Nothing is published.
 
 ## Use
 
-    cargo add isokit    # after the first publish; the name is not yet reserved
-    cargo run
+```rust
+use isokit::Iso;
+
+fn kernel(image: &[u8]) -> Result<Vec<u8>, isokit::Error> {
+    let iso = Iso::open(image)?;
+    let file = iso.lookup("BOOT/VMLINUZ")?;
+    iso.read_file(&file, 64 << 20) // refuse anything over 64 MiB
+}
+```
+
+`ByteSource` is a trait with `len` and an exact `read_at`; a byte slice implements it, and so can a memory map or
+positioned reads on a file. `read_file_at` fills a buffer without loading a whole file.
+
+## Where things are
+
+- `PLAN.md`: scope and boundaries. `ROADMAP.md`: every obligation, its source and its state; owner decisions.
+- `docs/sources.md`: the specification spine (ECMA-119 5th edition, imported) and what is not fetched.
+- `../iso9660` is the Python reader; this crate does not wrap it.
 
 ## Develop
 
     cargo fmt --check
     cargo clippy --all-targets -- -D warnings
     cargo test
-    cargo doc --no-deps
+    RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 
-Minimum supported Rust version: 1.85 (see `docs/msrv.md`). Contributing: `CONTRIBUTING.md`.
+Minimum supported Rust version: 1.85 (see `docs/msrv.md`). Contributing: `CONTRIBUTING.md`. Licence: Apache-2.0.
