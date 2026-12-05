@@ -69,6 +69,18 @@ either project. Fetching is owner decision D2.
 Until a row's document is read, the row stays `[open]` and its stub is ignored. No escape sequence, entry signature,
 catalog field offset or platform id is stated anywhere in this repository from memory.
 
+## Update 2026-12-05: what `primarysource` now holds (reported by the vmlinuxkit session, checked against disk)
+
+- ECMA-119 6th edition is imported (`D:eference\ecma	9-6.json` and `.pdf` exist) and `ecma:119` without an edition now
+  resolves to the 6th. This crate cites `ecma:119@5` explicitly; every clause number above was read from the 5th. The two
+  editions were compared at 10.1.5 only (the Python project's note), so a clause cited from one is not assumed identical in
+  the other.
+- SUSP, Rock Ridge, El Torito and CD-ROM XA were **not** added: the only copies are third-party mirrors with no stated
+  licence (`D:\code\primarysource\docsoot-sources.md`, as reported; not re-read here). Joliet is Annex C of ECMA-119, in
+  both editions. CD-ROM XA: ECMA-119's reference [3] is reported to be ECMA-130, which was not searched for XA text.
+- So ROADMAP D2 stands, with the alternative that `boot-sources.md` names: the owner supplies a copy they hold, or accepts
+  Annex C's passing description. No download is made without that word.
+
 ## What was observed about real images
 
 Nothing was opened. `../vmlinuxkit/docs/inputs.md` section 5 (read 2026-12-05; not edited) lists Alpine 3.25.0 virt
