@@ -1,0 +1,17 @@
+[package]
+name = "isokit"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Read-only, sans-I/O reader for ISO 9660 / ECMA-119 volumes: volume descriptors, directories, Joliet, Rock Ridge and El Torito"
+license = "Apache-2.0"
+readme = "README.md"
+publish = false # remove once the name is confirmed free: python names.py --crates isokit
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
