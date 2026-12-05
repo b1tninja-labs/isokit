@@ -9,6 +9,6 @@
   `read_file` with caps and volume-space checks; the extended attribute record offset; hostile-input tests. 11 rows
   `[ok]`, 1 `[part]`, 23 ignored stubs.
 - crates.io preparation: `repository`, keywords, categories, an `include` allow-list, `release.yml`, `docs/publishing.md`.
-- The GitHub repository `b1tninja-labs/isokit` was not created: `gh repo create` was refused by the session's
-  permission classifier on 2026-12-05. There is no remote yet (ROADMAP D7).
+- The private GitHub repository <https://github.com/b1tninja-labs/isokit> was created and pushed on 2026-12-05 at the owner's
+  word (the first attempt was refused by the session's permission classifier). Visibility is unchanged: private.
 - Nothing is published; `publish = false`.

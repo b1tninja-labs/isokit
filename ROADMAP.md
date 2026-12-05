@@ -88,7 +88,7 @@ equivalent mutant (a read of zero bytes returns zero either way).
 | D4 | Interleaved sections (`file.interleaved`): build or leave as a named error | Named error until a real volume needs it |
 | D5 | UDF bridge images (a Windows installation ISO): detect and report only, `udfvol` reads UDF | Report only |
 | D6 | A command-line front end (`cli.info`) | Yes, last, modelled on `vmlinuxkit-cli`, in a `cli/` workspace member |
-| D7 | The GitHub repository `b1tninja-labs/isokit` | The owner asked for it. Creation was refused by the session's permission classifier on 2026-12-05 (see `CHANGELOG.md`), so the local repository has no remote; create it private, then push, then decide visibility |
+| D7 | The GitHub repository `b1tninja-labs/isokit` | Done 2026-12-05: created private and pushed at the owner's word. Making it public is a separate decision |
 | D8 | Whether `vmlinuxkit` should depend on `isokit` to take a kernel out of an ISO, or the caller composes them | The caller composes them; neither crate depends on the other |
 
 ## Real inputs needed from the owner
