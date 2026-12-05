@@ -17,6 +17,15 @@ include = [
     "clippy.toml", "rustfmt.toml", "rust-toolchain.toml",
 ]
 
+[features]
+# The `isokit` command (src/bin/isokit.rs): `cargo install isokit --features cli`. No dependencies.
+cli = []
+
+[[bin]]
+name = "isokit"
+path = "src/bin/isokit.rs"
+required-features = ["cli"]
+
 [lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"

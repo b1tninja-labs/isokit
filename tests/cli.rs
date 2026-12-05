@@ -1,0 +1,53 @@
+//! The `cli.info` row of `ROADMAP.md`: the `isokit` command, built with `--features cli`.
+#![cfg(feature = "cli")]
+
+mod common;
+
+use std::process::Command;
+
+fn image(name: &str) -> std::path::PathBuf {
+    let p = std::env::temp_dir().join(format!("isokit-test-{}-{name}.iso", std::process::id()));
+    std::fs::write(&p, common::volume()).unwrap();
+    p
+}
+
+fn run(args: &[&str]) -> (i32, Vec<u8>) {
+    let o = Command::new(env!("CARGO_BIN_EXE_isokit"))
+        .args(args)
+        .output()
+        .unwrap();
+    (o.status.code().unwrap(), o.stdout)
+}
+
+#[test]
+fn cli_info_ls_cat() {
+    let img = image("a");
+    let p = img.to_str().unwrap();
+    let (code, out) = run(&["info", p]);
+    assert_eq!(code, 0);
+    let out = String::from_utf8(out).unwrap();
+    assert!(out.contains("volume id:        ISOKIT_T"), "{out}");
+    assert!(out.contains("Primary"), "{out}");
+    let (code, out) = run(&["ls", p]);
+    assert_eq!(code, 0);
+    let out = String::from_utf8(out).unwrap();
+    assert!(out.contains("d "), "{out}");
+    assert!(out.contains("README.TXT;1"), "{out}");
+    let (code, out) = run(&["cat", p, "boot/vmlinuz"]);
+    assert_eq!(code, 0);
+    assert_eq!(out, common::pattern(common::KERNEL_LEN));
+    std::fs::remove_file(img).unwrap();
+}
+
+#[test]
+fn cli_errors_have_exit_codes() {
+    let img = image("b");
+    let p = img.to_str().unwrap();
+    assert_eq!(run(&[]).0, 2);
+    assert_eq!(run(&["cat", p]).0, 2);
+    assert_eq!(run(&["cat", p, "NOPE"]).0, 1);
+    assert_eq!(run(&["info", "does-not-exist.iso"]).0, 1);
+    std::fs::write(&img, vec![0u8; 100]).unwrap();
+    assert_eq!(run(&["info", p]).0, 1);
+    std::fs::remove_file(img).unwrap();
+}

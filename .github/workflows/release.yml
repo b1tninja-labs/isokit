@@ -21,8 +21,8 @@ jobs:
           lib="$(sed -n 's/^version *= *"\(.*\)"/\1/p' Cargo.toml | head -n 1)"
           test "refs/tags/v${lib}" = "${GITHUB_REF}"
       - run: cargo fmt --check
-      - run: cargo clippy --all-targets -- -D warnings
-      - run: cargo test
+      - run: cargo clippy --all-targets --all-features -- -D warnings
+      - run: cargo test --all-features
       - run: cargo doc --no-deps
         env:
           RUSTDOCFLAGS: -D warnings

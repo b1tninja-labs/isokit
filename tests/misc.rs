@@ -39,7 +39,3 @@ fn file_interleaved() {}
 #[test]
 #[ignore = "udf.bridge: not built (M4)"]
 fn udf_bridge() {}
-
-#[test]
-#[ignore = "cli.info: not built (M4)"]
-fn cli_info() {}

@@ -7,7 +7,7 @@ release is a tag push. It follows `vhdkit`'s and `vmlinuxkit`'s `docs/publishing
 
 ## What is published
 
-One package, `isokit`, the library, with no dependencies. There is no command-line package yet (`cli.info` is an open row).
+One package, `isokit`, the library, with no dependencies. The command is a feature of the same package (`cargo install isokit --features cli`), not a second crate.
 
 ## `cargo package` results (2026-12-05)
 

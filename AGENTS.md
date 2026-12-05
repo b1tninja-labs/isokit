@@ -9,7 +9,7 @@ inputs needed), `docs/sources.md` (every source and its state). The stack layout
 Python reader `../iso9660` is a different project and is not edited from here.
 
 As of 2026-12-05 M0 (sources, plan, roadmap) and M1 (primary volume descriptor, directory records, path lookup, bounded
-reads) are done: 11 `[ok]` rows and one `[part]`, each checked by mutation. Rock Ridge, El Torito and Joliet are not built
+reads) are done: 12 `[ok]` rows (one is the `cli` feature) and one `[part]`, each checked by mutation. Rock Ridge, El Torito and Joliet are not built
 and their documents are not fetched (ROADMAP D2). Do not write parser code for a row whose source is unread.
 
 ## Commands
@@ -17,8 +17,8 @@ and their documents are not fetched (ROADMAP D2). Do not write parser code for a
 Run these from this directory; all four must pass before a change is done.
 
     cargo fmt --check
-    cargo clippy --all-targets -- -D warnings
-    cargo test
+    cargo clippy --all-targets --all-features -- -D warnings
+    cargo test --all-features
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 
 Real ISOs are read only by ignored tests through `ISOKIT_REAL_ISO=<path>`. Never add an ISO, a kernel, an initrd or a

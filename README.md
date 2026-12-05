@@ -22,6 +22,15 @@ fn kernel(image: &[u8]) -> Result<Vec<u8>, isokit::Error> {
 `ByteSource` is a trait with `len` and an exact `read_at`; a byte slice implements it, and so can a memory map or
 positioned reads on a file. `read_file_at` fills a buffer without loading a whole file.
 
+## Command
+
+    cargo install isokit --features cli
+    isokit info image.iso       # identifiers, sizes, descriptor list
+    isokit ls   image.iso BOOT  # a directory
+    isokit cat  image.iso BOOT/VMLINUZ > vmlinuz
+
+Read-only, no dependencies; exit status 0, 1 (bad image or path) or 2 (usage).
+
 ## Where things are
 
 - `PLAN.md`: scope and boundaries. `ROADMAP.md`: every obligation, its source and its state; owner decisions.

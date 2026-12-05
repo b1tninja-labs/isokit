@@ -24,10 +24,10 @@ Each Obligation carries one tag:
 | Milestone | Ends with | Rows |
 |---|---|---|
 | M0 | Sources found and recorded, roadmap written, owner decisions asked | none |
-| M1 | Primary volume descriptor, directory records, path by name, bounded reads; hostile input never panics | `source.*`, `vd.scan`, `vd.pvd`, `vd.both-byte-order`, `vd.block-size`, `dir.record`, `dir.walk`, `path.lookup`, `file.read`, `file.ear-offset`, `hostile.*` |
+| M1 | Primary volume descriptor, directory records, path by name, bounded reads; hostile input never panics | `source.*`, `vd.scan`, `vd.pvd`, `vd.both-byte-order`, `vd.block-size`, `dir.record`, `dir.walk`, `path.lookup`, `file.read`, `file.ear-offset`, `hostile.*`, `cli.info` |
 | M2 | What a bootable Linux ISO needs: Rock Ridge names, the El Torito catalog, multi-extent files | `rrip.*`, `eltorito.*`, `file.multi-extent` |
 | M3 | Joliet, the other descriptors, dates, path tables, the system area | `joliet.*`, `vd.supplementary`, `vd.datetime`, `vd.text-fields`, `vd.boot-record`, `pt.*`, `sysarea.*` |
-| M4 | Rare structures and real ISOs | `dir.ear`, `dir.xa`, `file.interleaved`, `udf.bridge`, `real.*`, `cli.*` |
+| M4 | Rare structures and real ISOs | `dir.ear`, `dir.xa`, `file.interleaved`, `udf.bridge`, `real.*` |
 
 M2 comes before Joliet because Linux ISOs name their kernel by its POSIX name (Rock Ridge) and boot through El Torito;
 Joliet is mostly Windows media. That order is a reading of the task, not a measured fact about any image: R1 to R3 decide
@@ -71,7 +71,7 @@ it.
 | [open] | `udf.bridge`: [heuristic] Detect, never parse, a UDF bridge: ECMA-167 recognition structures after the ISO descriptor set (as a Windows installation image has). Reported as a flag for `udfvol`; owner decision D5 (M4) | ECMA-167 (in `D:\reference\ecma\167-3`) | `misc::udf_bridge` (ignored stub) |
 | [open] | `real.alpine`: [real input] Open the Alpine virt ISO (R1): descriptor set, root listing, a Rock Ridge name, the El Torito catalog, and the kernel file pulled out and handed to `vmlinuxkit::identify` (M4) | `ISOKIT_REAL_ISO` (owner-supplied, never committed) | `real::real_alpine` (ignored stub) |
 | [open] | `real.debian`: [real input] Open the Debian mini.iso (R2) and netinst (R3): the same checks, and whether the images carry Rock Ridge, Joliet and El Torito (not read: unconfirmed) (M4) | `ISOKIT_REAL_ISO` | `real::real_debian` (ignored stub) |
-| [open] | `cli.info`: [parse] A small command (`isokit info|ls|cat`) like `vmlinuxkit-cli`; owner decision D6 (M4) | vmlinuxkit `cli/` as the model | `misc::cli_info` (ignored stub) |
+| [ok] | `cli.info`: [parse] The `isokit` command behind the `cli` feature (`cargo install isokit --features cli`): `info`, `ls`, `cat` over an image file; hand-rolled arguments, positioned reads through a file-backed `ByteSource`, `cat` streams 64 KiB at a time, nothing is written but standard output, exit status 0, 1 (bad image or path) or 2 (usage). No dependencies (M1) | vmlinuxkit `cli/` as the model | `cli::cli_info_ls_cat`, `cli::cli_errors_have_exit_codes` (the exit-code check was shown to fail with the code broken) |
 
 Survivors of the M1 mutation run, kept honest: (1) removing the source-length check in `data_range` still fails every
 test, because `read_at` returns `Truncated` afterwards; only the order (allocation first) differs, which no test can see
@@ -87,7 +87,7 @@ equivalent mutant (a read of zero bytes returns zero either way).
 | D3 | Name matching: ISO names case-insensitively with the version stripped (built), Rock Ridge names case-sensitively | As built; the caller can ask for exact |
 | D4 | Interleaved sections (`file.interleaved`): build or leave as a named error | Named error until a real volume needs it |
 | D5 | UDF bridge images (a Windows installation ISO): detect and report only, `udfvol` reads UDF | Report only |
-| D6 | A command-line front end (`cli.info`) | Yes, last, modelled on `vmlinuxkit-cli`, in a `cli/` workspace member |
+| D6 | A command-line front end (`cli.info`) | Done 2026-12-05 as a `cli` feature of this crate (the owner asked for CLIs that make the libraries tools), not a second package |
 | D7 | The GitHub repository `b1tninja-labs/isokit` | Done 2026-12-05: created private and pushed at the owner's word. Making it public is a separate decision |
 | D8 | Whether `vmlinuxkit` should depend on `isokit` to take a kernel out of an ISO, or the caller composes them | The caller composes them; neither crate depends on the other |
 
