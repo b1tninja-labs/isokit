@@ -61,17 +61,34 @@ either project. Fetching is owner decision D2.
 
 | Document | Needed by | Where a copy answered (per the Python project) | State |
 |---|---|---|---|
-| System Use Sharing Protocol (SUSP), IEEE P1281, version 1.12, 1994 | `rrip.susp` | an Internet Archive mirror of the old Young Minds file, 74 471 bytes (URL not recorded there); `https://standards.ieee.org/standard/1281-1994.html` returned 404; `https://standards.ieee.org/ieee/1281/7166/` is an HTML catalogue page | **not fetched, unread** |
-| Rock Ridge Interchange Protocol (RRIP), IEEE P1282, version 1.12, 1994 | `rrip.names`, `rrip.posix`, `rrip.symlink`, `rrip.relocation` | `https://people.freebsd.org/~emaste/rrip112.pdf`, 91 635 bytes; bitsavers, 174 807 bytes (a different file; URL not recorded there); `https://standards.ieee.org/ieee/1282/7167/` is an HTML catalogue page | **not fetched, unread** |
-| "El Torito" Bootable CD-ROM Format Specification, Version 1.0, Phoenix Technologies and IBM, 25 January 1995 | `eltorito.catalog`, `eltorito.efi` | 74 514 bytes from bitsavers, a MIT course page and a University of Washington course page (URLs not recorded there); Intel's old copy returned 403 | **not fetched, unread** |
+| System Use Sharing Protocol (SUSP), IEEE P1281, version 1.12, 1994 | `rrip.susp` | an Internet Archive mirror of the old Young Minds file, 74 471 bytes (URL not recorded there); `https://standards.ieee.org/standard/1281-1994.html` returned 404; `https://standards.ieee.org/ieee/1281/7166/` is an HTML catalogue page | **fetched 2026-12-05 (below); unread** |
+| Rock Ridge Interchange Protocol (RRIP), IEEE P1282, version 1.12, 1994 | `rrip.names`, `rrip.posix`, `rrip.symlink`, `rrip.relocation` | `https://people.freebsd.org/~emaste/rrip112.pdf`, 91 635 bytes; bitsavers, 174 807 bytes (a different file; URL not recorded there); `https://standards.ieee.org/ieee/1282/7167/` is an HTML catalogue page | **fetched 2026-12-05 (below); unread** |
+| "El Torito" Bootable CD-ROM Format Specification, Version 1.0, Phoenix Technologies and IBM, 25 January 1995 | `eltorito.catalog`, `eltorito.efi` | 74 514 bytes from bitsavers, a MIT course page and a University of Washington course page (URLs not recorded there); Intel's old copy returned 403 | **fetched 2026-12-05 (below); unread** |
 | Joliet Specification: CD-ROM Recording Spec ISO 9660:1988, Extensions for Unicode, Version 1, Microsoft, 1995 | `joliet.detect`, `joliet.names` | Annex C of ECMA-119 5th reproduces it (see the table above); no separate copy found | **Annex C not re-read here** |
 
 Until a row's document is read, the row stays `[open]` and its stub is ignored. No escape sequence, entry signature,
 catalog field offset or platform id is stated anywhere in this repository from memory.
 
+## Fetched 2026-12-05 (owner approved the download in this session; third-party copies, no stated licence)
+
+Kept OUT of this repository and never redistributed: `D:eference\isokit-sources\` (PDFs, plus `pdftotext -layout` text beside
+them). Fetched with `curl` on 2026-12-05. First pages checked to be the named documents; **no row has been built from them
+yet**, so every `rrip.*`, `eltorito.*` row is still `[open]` and cites a document that is now on disk but unread.
+
+| File | URL | Bytes | sha256 | Identified as |
+|---|---|---|---|---|
+| `eltorito-1.0.pdf` | <https://pdos.csail.mit.edu/6.1810/2004/readings/boot-cdrom.pdf> | 74 514 | `a906b6fa2de740354ab15b4295b57f95caa330c0c7374a2740b388788d7b04be` | "El Torito" Bootable CD-ROM Format Specification, Version 1.0, 25 January 1995 (Phoenix, IBM); 6 pages; size equals the copies the Python project listed |
+| `rrip-1.12.pdf` | <https://people.freebsd.org/~emaste/rrip112.pdf> | 91 635 | `4af958809aecc938ae0d4ac51c1afdb6ac4b6c9359b6bb207acae88c58a29ad6` | IEEE P1282 Rock Ridge Interchange Protocol, Draft Standard Version 1.12, adopted 1994-07-08; 29 pages |
+| `susp-1.12-p1281.pdf` | <https://discmaster.textfiles.com/file/4674/Amiga-CD%201997%20%235-6.iso/demos&programme/makecd_2.1/doc/development/ieee_p1281.ps/ieee_p1281.pdf> | 61 932 | `5b1c5636f264eb7a71f4af4a1523f322f717b282e06ff78289e753e931e39f8b` | IEEE P1281 System Use Sharing Protocol, Draft Standard Version 1.12, adopted 1994-07-08; 22 pages. A different file from the 74 471-byte Internet Archive copy the Python project listed (that one was not fetched) |
+
+Both IEEE documents are unapproved drafts, so they are not the approved standards (IEEE P1281 and P1282 as published); where a
+real ISO disagrees with a draft, the real ISO is evidence and the disagreement is recorded here. The Joliet Specification has
+no separate copy: Annex C of ECMA-119 stays its text.
+
 ## Update 2026-12-05: what `primarysource` now holds (reported by the vmlinuxkit session, checked against disk)
 
-- ECMA-119 6th edition is imported (`D:eference\ecma	9-6.json` and `.pdf` exist) and `ecma:119` without an edition now
+- ECMA-119 6th edition is imported (`D:
+eference\ecma	9-6.json` and `.pdf` exist) and `ecma:119` without an edition now
   resolves to the 6th. This crate cites `ecma:119@5` explicitly; every clause number above was read from the 5th. The two
   editions were compared at 10.1.5 only (the Python project's note), so a clause cited from one is not assumed identical in
   the other.
