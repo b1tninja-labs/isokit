@@ -102,5 +102,12 @@ edited); whether each image carries Rock Ridge, Joliet or El Torito is not known
 | R1 | Alpine 3.25.0 virt x86_64 ISO (68 MB), <https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/>, with its `.sha256` | `real.alpine`, and whether `rrip.*` and `eltorito.*` are needed for it |
 | R2 | Debian installer `mini.iso` amd64 (64 MB), <https://deb.debian.org/debian/dists/stable/main/installer-amd64/current/images/netboot/> | `real.debian` |
 | R3 | Debian 13.8 netinst (758 MB), <https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/>, with `SHA256SUMS` | `real.debian`, a hybrid image |
+| R1a | Tiny Core `Core-17.1.iso` (20 658 176 bytes) and `CorePure64-17.1.iso` (26 294 272), <http://tinycorelinux.net/17.x/>, `.md5.txt` beside each; the smallest candidates, format not stated by the distro | a second, differently built image for `real.*` |
 | R4 | One ISO with a UDF bridge (a Windows installation image) | `udf.bridge` |
 | R5 | One ISO with Joliet and no Rock Ridge | `joliet.*` |
+
+The mirror session listed 19 candidate ISOs (sizes from HEAD requests, 2026-12-06; nothing downloaded; format claims come from
+build scripts, not from images): `D:	emp\claude\mirrortrust-isos.md`. Alpine's `mkimg.base.sh` is said to build with Joliet and
+Rock Ridge and, with syslinux present, a BIOS El Torito boot and an EFI hybrid, so Alpine virt (71 303 168 bytes x86_64,
+106 803 200 aarch64) is the best first image for `rrip.*` and `eltorito.*`. No Joliet-only or UDF-bridge ISO was found (R4 and R5
+stay open).
