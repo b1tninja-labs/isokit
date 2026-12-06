@@ -111,3 +111,13 @@ build scripts, not from images): `D:	emp\claude\mirrortrust-isos.md`. Alpine's `
 Rock Ridge and, with syslinux present, a BIOS El Torito boot and an EFI hybrid, so Alpine virt (71 303 168 bytes x86_64,
 106 803 200 aarch64) is the best first image for `rrip.*` and `eltorito.*`. No Joliet-only or UDF-bridge ISO was found (R4 and R5
 stay open).
+
+**Downloaded 2026-12-06 (owner approved), kept in `D:\reference\isokit-isos\`, never in the repository.** All checksums matched the
+published ones: `alpine-virt-3.25.0-x86_64.iso` (71 303 168 bytes, sha256 `185c413aa9120a3a44caa6a63f8591fd4780f20a551fd3f9a7c96851f3c83360`,
+from `dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/`), `Core-17.1.iso` (20 658 176, md5
+`8d5efae4cbf4ba463fa012d29e58918e`, from `tinycorelinux.net/17.x/x86/release/`), `debian-mini-amd64.iso` (67 108 864, sha256
+`d69ef04351f88be12f06a226a5b798d561ad4fa317e4ec74f4cce6a621ff9b1e`, checked against `installer-amd64/current/images/SHA256SUMS`, entry
+`./netboot/mini.iso`). First look with the M1 command (`isokit info` and `ls`): all three open; each descriptor set is primary,
+boot record, supplementary, terminator (so each has a boot record and a second tree, by kind and version only; their contents are
+not yet read); the root of Alpine and Debian lists upper-case ISO names (`BOOT`, `EFI`, `ADDRK.CFG;1`), the root of Tiny Core
+lists only `BOOT`. R1, R2 and R1a are therefore supplied; they close `real.alpine` and `real.debian` only when those tests are written.
