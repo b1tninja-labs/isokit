@@ -71,7 +71,8 @@ catalog field offset or platform id is stated anywhere in this repository from m
 
 ## Fetched 2026-12-05 (owner approved the download in this session; third-party copies, no stated licence)
 
-Kept OUT of this repository and never redistributed: `D:eference\isokit-sources\` (PDFs, plus `pdftotext -layout` text beside
+Kept OUT of this repository and never redistributed: `D:
+eference\isokit-sources\` (PDFs, plus `pdftotext -layout` text beside
 them). Fetched with `curl` on 2026-12-05. First pages checked to be the named documents; **no row has been built from them
 yet**, so every `rrip.*`, `eltorito.*` row is still `[open]` and cites a document that is now on disk but unread.
 
@@ -81,8 +82,7 @@ yet**, so every `rrip.*`, `eltorito.*` row is still `[open]` and cites a documen
 | `rrip-1.12.pdf` | <https://people.freebsd.org/~emaste/rrip112.pdf> | 91 635 | `4af958809aecc938ae0d4ac51c1afdb6ac4b6c9359b6bb207acae88c58a29ad6` | IEEE P1282 Rock Ridge Interchange Protocol, Draft Standard Version 1.12, adopted 1994-07-08; 29 pages |
 | `susp-1.12-p1281.pdf` | <https://discmaster.textfiles.com/file/4674/Amiga-CD%201997%20%235-6.iso/demos&programme/makecd_2.1/doc/development/ieee_p1281.ps/ieee_p1281.pdf> | 61 932 | `5b1c5636f264eb7a71f4af4a1523f322f717b282e06ff78289e753e931e39f8b` | IEEE P1281 System Use Sharing Protocol, Draft Standard Version 1.12, adopted 1994-07-08; 22 pages. A different file from the 74 471-byte Internet Archive copy the Python project listed (that one was not fetched) |
 
-Both IEEE documents are unapproved drafts, so they are not the approved standards (IEEE P1281 and P1282 as published); where a
-real ISO disagrees with a draft, the real ISO is evidence and the disagreement is recorded here. The Joliet Specification has
+Both IEEE documents state on their cover "Draft Standard Version 1.12, Adopted 1994-07-08". No later or ratified text was located, and whether IEEE ever ratified them was not verified (from memory they were not, and 1.12 is what implementations follow). Where a real ISO disagrees with a draft, the real ISO is evidence and the disagreement is recorded here. The Joliet Specification has
 no separate copy: Annex C of ECMA-119 stays its text.
 
 ## Update 2026-12-05: what `primarysource` now holds (reported by the vmlinuxkit session, checked against disk)
