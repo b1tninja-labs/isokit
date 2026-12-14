@@ -6,9 +6,9 @@
 //! volume and a cap before it sizes a buffer or a loop. There is no `unsafe` and there are no
 //! dependencies.
 //!
-//! M1 reads the primary volume descriptor, directory records, a path by name, and bounded file reads.
-//! Joliet, Rock Ridge, El Torito and the path tables are rows of `ROADMAP.md` that are not built; a
-//! volume that needs them is read as the plain ISO 9660 volume it also is, with ISO names.
+//! It reads the primary volume descriptor, directory records, a path by name (the Rock Ridge name where the
+//! volume records one, else the ISO name), and bounded file reads. The other Rock Ridge entries, Joliet,
+//! El Torito and the path tables are rows of `ROADMAP.md` that are not built.
 //!
 //! ```
 //! use isokit::Iso;
@@ -24,13 +24,17 @@ extern crate alloc;
 mod dir;
 mod error;
 mod iso;
+mod rrip;
 mod source;
+mod susp;
 mod volume;
 
 pub use dir::{DirRecord, FileFlags};
 pub use error::Error;
 pub use iso::{Iso, MAX_DIR_BYTES};
+pub use rrip::MAX_NAME_BYTES;
 pub use source::ByteSource;
+pub use susp::{MAX_CONTINUATION_BYTES, MAX_CONTINUATIONS, Susp, SystemUseEntry};
 pub use volume::{DescriptorInfo, DescriptorKind, PrimaryVolume};
 
 /// The logical sector size this reader assumes (ECMA-119 7.1.2: 2 048 or larger; a CD-ROM image is

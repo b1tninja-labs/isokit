@@ -13,3 +13,6 @@
 - The private GitHub repository <https://github.com/b1tninja-labs/isokit> was created and pushed on 2026-12-05 at the owner's
   word (the first attempt was refused by the session's permission classifier). Visibility is unchanged: private.
 - Nothing is published; `publish = false`.
+- M2, names (2026-12-13): the System Use Sharing Protocol walk (`Iso::susp`, `system_use_entries`, continuation areas
+  with bounds) and Rock Ridge alternate names (`Iso::alternate_name`); `lookup` matches them before the ISO names;
+  `isokit ls` prints them (control characters as `?`); `Error::BadSystemUse`. `rrip.names` is `[ok]`, `rrip.susp` `[part]`.

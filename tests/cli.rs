@@ -51,3 +51,16 @@ fn cli_errors_have_exit_codes() {
     assert_eq!(run(&["info", p]).0, 1);
     std::fs::remove_file(img).unwrap();
 }
+
+#[test]
+fn cli_ls_shows_rock_ridge_names_and_masks_control_characters() {
+    let img = image("c");
+    let su = common::nm(0, b"posix\x1bname");
+    std::fs::write(&img, common::susp_volume(0, &[(b"A.;1", su)], &[])).unwrap();
+    let p = img.to_str().unwrap();
+    let out = String::from_utf8(run(&["ls", p]).1).unwrap();
+    assert!(out.contains("posix?name"), "{out}");
+    let out = String::from_utf8(run(&["info", p]).1).unwrap();
+    assert!(out.contains("SUSP, skip 0"), "{out}");
+    std::fs::remove_file(img).unwrap();
+}

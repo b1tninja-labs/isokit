@@ -118,3 +118,50 @@ pub fn volume() -> Vec<u8> {
     assert_eq!(img.len(), 24 * SECTOR);
     img
 }
+
+/// One system use entry (SUSP 4.1).
+pub fn sue(signature: [u8; 2], data: &[u8]) -> Vec<u8> {
+    let mut e = vec![signature[0], signature[1], (data.len() + 4) as u8, 1];
+    e.extend_from_slice(data);
+    e
+}
+
+/// The `SP` indicator (SUSP 5.3).
+pub fn sp(skip: u8) -> Vec<u8> {
+    sue(*b"SP", &[0xBE, 0xEF, skip])
+}
+
+/// A `CE` entry (SUSP 5.1).
+pub fn ce(block: u32, offset: u32, len: u32) -> Vec<u8> {
+    let mut d = b32(block).to_vec();
+    d.extend_from_slice(&b32(offset));
+    d.extend_from_slice(&b32(len));
+    sue(*b"CE", &d)
+}
+
+/// An `NM` entry (RRIP 4.1.4).
+pub fn nm(flags: u8, content: &[u8]) -> Vec<u8> {
+    let mut d = vec![flags];
+    d.extend_from_slice(content);
+    sue(*b"NM", &d)
+}
+
+/// [`volume`] with SUSP: the root `.` record has `SP` with the given skip, and the root directory holds
+/// `files` (identifier, system use field), each naming the `README` data at block 20. Block 23 is the
+/// last kernel block; `area` overwrites it, for continuation areas.
+pub fn susp_volume(skip: u8, files: &[(&[u8], Vec<u8>)], area: &[u8]) -> Vec<u8> {
+    let mut records = vec![
+        rec_with(18, 2048, 2, &[0], 0, &sp(skip)),
+        rec(18, 2048, 2, &[1]),
+        rec(19, 2048, 2, b"BOOT"),
+    ];
+    for (id, su) in files {
+        records.push(rec_with(20, README.len() as u32, 0, id, 0, su));
+    }
+    let mut img = volume();
+    let root = dir_extent(&records);
+    assert_eq!(root.len(), SECTOR);
+    img[18 * SECTOR..19 * SECTOR].copy_from_slice(&root);
+    img[23 * SECTOR..23 * SECTOR + area.len()].copy_from_slice(area);
+    img
+}

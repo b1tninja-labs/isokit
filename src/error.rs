@@ -27,6 +27,8 @@ pub enum Error {
     BadBlockSize(u32),
     /// A directory record is malformed.
     BadRecord(&'static str),
+    /// A system use entry, or a chain of them, is malformed.
+    BadSystemUse(&'static str),
     /// An extent lies outside the volume space the descriptor declares.
     OutOfVolume,
     /// A length exceeds the cap the caller or the crate set.
@@ -57,6 +59,7 @@ impl fmt::Display for Error {
             Self::BothByteOrder(w) => write!(f, "both-byte-order halves disagree: {w}"),
             Self::BadBlockSize(n) => write!(f, "unsupported logical block size {n}"),
             Self::BadRecord(w) => write!(f, "bad directory record: {w}"),
+            Self::BadSystemUse(w) => write!(f, "bad system use entry: {w}"),
             Self::OutOfVolume => f.write_str("extent outside the volume space"),
             Self::TooLarge => f.write_str("length over the cap"),
             Self::NotFound => f.write_str("no such file or directory"),

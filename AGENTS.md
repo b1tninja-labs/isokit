@@ -9,8 +9,9 @@ inputs needed), `docs/sources.md` (every source and its state). The stack layout
 Python reader `../iso9660` is a different project and is not edited from here.
 
 As of 2026-12-05 M0 (sources, plan, roadmap) and M1 (primary volume descriptor, directory records, path lookup, bounded
-reads) are done: 12 `[ok]` rows (one is the `cli` feature) and one `[part]`, each checked by mutation. Rock Ridge, El Torito and Joliet are not built
-and their documents are not fetched (ROADMAP D2). Do not write parser code for a row whose source is unread.
+reads) are done: 12 `[ok]` rows (one is the `cli` feature) and one `[part]`, each checked by mutation. Rock Ridge names (over SUSP) were built on
+2026-12-13; the other Rock Ridge rows, El Torito and Joliet are not. Their documents are outside the repository, listed in
+`docs/sources.md` (ROADMAP D2). Do not write parser code for a row whose source is unread.
 
 ## Commands
 
@@ -28,8 +29,8 @@ capture to the repository; `cargo package --list` must show text only.
 
 - **No layout, number, magic or section from memory.** Every field offset, signature and value comes from a source
   recorded in `docs/sources.md`, and the row's Anchor cites it. ECMA-119 is read from
-  `D:\reference\ecma\119-5.json` (ids like `9.4.1`); SUSP, Rock Ridge, El Torito and Joliet are unread until the owner
-  approves fetching them (ROADMAP D2).
+  `D:\reference\ecma\119-5.json` (ids like `9.4.1`); SUSP, Rock Ridge and El Torito are read from the files listed in
+  `docs/sources.md`; Joliet is Annex C of ECMA-119.
 - **Hostile input.** A volume is untrusted: no length, count or location from it sizes an allocation or a loop before it
   is checked against the volume space, the source length and a cap. Every read is bounded; every failure is an `Error`
   value; no panic, no `unwrap`, no unchecked indexing on input-derived offsets. `tests/hostile.rs` must keep passing.

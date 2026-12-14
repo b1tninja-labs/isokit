@@ -3,9 +3,9 @@
 Read-only, sans-I/O reader for ISO 9660 / ECMA-119 volumes, built so a bootable Linux ISO can be opened and its
 kernel taken out of it. No dependencies, no `unsafe`, `#![no_std]` with `alloc`, no I/O: the caller supplies the bytes.
 
-Status: M1. Reads the volume descriptor set, the primary volume descriptor, directories, files by plain ISO name, and
-bounded file reads. **Not built:** Rock Ridge names, El Torito, Joliet, multi-section files (a volume that needs them is
-read as the plain ISO 9660 volume it also is, with upper-case `NAME.EXT;1` names). Nothing is published.
+Status: M1 and the names part of M2. Reads the volume descriptor set, the primary volume descriptor, directories, files
+by Rock Ridge (POSIX) name or plain ISO name, and bounded file reads. **Not built:** the other Rock Ridge entries
+(attributes, symbolic links, relocated deep directories), El Torito, Joliet, multi-section files. Nothing is published.
 
 ## Use
 
@@ -14,7 +14,7 @@ use isokit::Iso;
 
 fn kernel(image: &[u8]) -> Result<Vec<u8>, isokit::Error> {
     let iso = Iso::open(image)?;
-    let file = iso.lookup("BOOT/VMLINUZ")?;
+    let file = iso.lookup("boot/vmlinuz-virt")?;
     iso.read_file(&file, 64 << 20) // refuse anything over 64 MiB
 }
 ```
@@ -27,7 +27,7 @@ positioned reads on a file. `read_file_at` fills a buffer without loading a whol
     cargo install isokit --features cli
     isokit info image.iso       # identifiers, sizes, descriptor list
     isokit ls   image.iso BOOT  # a directory
-    isokit cat  image.iso BOOT/VMLINUZ > vmlinuz
+    isokit cat  image.iso boot/vmlinuz-virt > vmlinuz
 
 Read-only, no dependencies; exit status 0, 1 (bad image or path) or 2 (usage).
 

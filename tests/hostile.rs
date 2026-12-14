@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{SECTOR, volume};
+use common::{SECTOR, ce, nm, susp_volume, volume};
 use isokit::Iso;
 
 /// Open, walk the tree and read every file; ignore every result, but never panic.
@@ -20,6 +20,10 @@ fn exercise(bytes: &[u8]) {
             continue;
         };
         for r in list {
+            if let Ok(Some(susp)) = iso.susp() {
+                let _ = iso.alternate_name(susp, &r);
+                let _ = iso.system_use_entries(susp, &r);
+            }
             if r.is_self() || r.is_parent() {
                 continue;
             }
@@ -80,4 +84,18 @@ fn hostile_a_directory_that_lists_itself_terminates() {
     let boot_rec_at = a + 34 + 34; // third record of the root: BOOT
     img[boot_rec_at + 2..boot_rec_at + 10].copy_from_slice(&common::b32(18));
     exercise(&img);
+}
+
+#[test]
+fn hostile_every_byte_of_the_system_use_fields_can_be_damaged() {
+    let tail = nm(0, b"tail");
+    let su = [nm(1, b"head-"), ce(23, 0, tail.len() as u32)].concat();
+    let img = susp_volume(0, &[(b"A.;1", su)], &tail);
+    for at in (18 * SECTOR..18 * SECTOR + 200).chain(23 * SECTOR..23 * SECTOR + 16) {
+        for x in [0x00u8, 0x01, 0x04, 0x1C, 0x55, 0xFF] {
+            let mut d = img.clone();
+            d[at] = x;
+            exercise(&d);
+        }
+    }
 }

@@ -71,10 +71,9 @@ catalog field offset or platform id is stated anywhere in this repository from m
 
 ## Fetched 2026-12-05 (owner approved the download in this session; third-party copies, no stated licence)
 
-Kept OUT of this repository and never redistributed: `D:
-eference\isokit-sources\` (PDFs, plus `pdftotext -layout` text beside
-them). Fetched with `curl` on 2026-12-05. First pages checked to be the named documents; **no row has been built from them
-yet**, so every `rrip.*`, `eltorito.*` row is still `[open]` and cites a document that is now on disk but unread.
+Kept OUT of this repository and never redistributed: `D:\reference\isokit-sources\` (PDFs, plus `pdftotext -layout` text beside
+them). Fetched with `curl` on 2026-12-05. First pages checked to be the named documents; SUSP §4 to §6 and RRIP §3, §4.1.4,
+§4.1.5 and §4.3 were read on 2026-12-13 for `rrip.susp` and `rrip.names`; the rest, and El Torito, are unread.
 
 | File | URL | Bytes | sha256 | Identified as |
 |---|---|---|---|---|
@@ -87,13 +86,12 @@ no separate copy: Annex C of ECMA-119 stays its text.
 
 ## Update 2026-12-05: what `primarysource` now holds (reported by the vmlinuxkit session, checked against disk)
 
-- ECMA-119 6th edition is imported (`D:
-eference\ecma	9-6.json` and `.pdf` exist) and `ecma:119` without an edition now
+- ECMA-119 6th edition is imported (`D:\reference\ecma\119-6.json` and `.pdf` exist) and `ecma:119` without an edition now
   resolves to the 6th. This crate cites `ecma:119@5` explicitly; every clause number above was read from the 5th. The two
   editions were compared at 10.1.5 only (the Python project's note), so a clause cited from one is not assumed identical in
   the other.
 - SUSP, Rock Ridge, El Torito and CD-ROM XA were **not** added: the only copies are third-party mirrors with no stated
-  licence (`D:\code\primarysource\docsoot-sources.md`, as reported; not re-read here). Joliet is Annex C of ECMA-119, in
+  licence (`D:\code\primarysource\docs\boot-sources.md`, as reported; not re-read here). Joliet is Annex C of ECMA-119, in
   both editions. CD-ROM XA: ECMA-119's reference [3] is reported to be ECMA-130, which was not searched for XA text.
 - So ROADMAP D2 stands, with the alternative that `boot-sources.md` names: the owner supplies a copy they hold, or accepts
   Annex C's passing description. No download is made without that word.
@@ -104,6 +102,12 @@ Nothing was opened. `../vmlinuxkit/docs/inputs.md` section 5 (read 2026-12-05; n
 (68 MB), Debian 13.8 netinst (758 MB, "hybrid ISO 9660"), the Debian amd64 `mini.iso` (64 MB) and others with their
 checksum files, and says which of them carry Rock Ridge or El Torito was not read. The real-input rows in `ROADMAP.md`
 (R1 to R5) wait on the owner.
+
+## Checked against real images (2026-12-13)
+
+With Rock Ridge names, `isokit` and Windows `tar.exe` (libarchive) agree on all three downloaded ISOs: the same entry
+paths (Tiny Core 11, Alpine virt 122, Debian mini 304) and identical bytes for every non-empty file (9, 113, 297). All
+three carry the `SP` indicator with a skip of 0.
 
 ## Not read
 

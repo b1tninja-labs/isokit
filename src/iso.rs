@@ -3,8 +3,12 @@
 use alloc::vec;
 use alloc::vec::Vec;
 
+use crate::susp::{self, Continuation};
 use crate::volume::{self, DescriptorInfo};
-use crate::{ByteSource, DirRecord, Error, PrimaryVolume, SECTOR_SIZE};
+use crate::{
+    ByteSource, DirRecord, Error, MAX_CONTINUATION_BYTES, MAX_CONTINUATIONS, PrimaryVolume,
+    SECTOR_SIZE, Susp, SystemUseEntry, rrip,
+};
 
 /// Local policy, not in the text: the largest directory this reader will load (16 MiB). A directory is
 /// one file section (7.8.1.1) with a 32-bit length, so a hostile image can claim 4 GiB.
@@ -105,24 +109,121 @@ impl<S: ByteSource> Iso<S> {
         Ok(records)
     }
 
+    /// Whether the volume uses the System Use Sharing Protocol: the `SP` entry of the root's `.` record.
+    ///
+    /// # Errors
+    ///
+    /// Those of reading the first sector of the root directory.
+    pub fn susp(&self) -> Result<Option<Susp>, Error> {
+        let root = &self.primary.root;
+        let start = self.data_range(root)?;
+        let mut sector = vec![0u8; root.data_len.min(SECTOR_SIZE) as usize];
+        self.source.read_at(start, &mut sector)?;
+        let (dot, _) = DirRecord::parse(&sector)?;
+        Ok(if dot.is_self() {
+            susp::indicator(&dot.system_use)
+        } else {
+            None
+        })
+    }
+
+    /// The bytes a `CE` entry names, checked against the volume space and the source.
+    fn continuation(&self, ce: Continuation) -> Result<Vec<u8>, Error> {
+        let start = u64::from(ce.block) * self.block() + u64::from(ce.offset);
+        let end = start + u64::from(ce.len);
+        if end > u64::from(self.primary.volume_space_size) * self.block() {
+            return Err(Error::OutOfVolume);
+        }
+        if end > self.source.len() {
+            return Err(Error::Truncated);
+        }
+        let mut area = vec![0u8; ce.len as usize];
+        self.source.read_at(start, &mut area)?;
+        Ok(area)
+    }
+
+    /// The system use entries of a record, following continuation areas. `susp` is what
+    /// [`susp`](Self::susp) returned.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::BadSystemUse`] and [`Error::BothByteOrder`] for a malformed entry, [`Error::TooLarge`]
+    /// over [`MAX_CONTINUATIONS`] areas or [`MAX_CONTINUATION_BYTES`], [`Error::OutOfVolume`] or
+    /// [`Error::Truncated`] for an area that is not there.
+    pub fn system_use_entries(
+        &self,
+        susp: Susp,
+        rec: &DirRecord,
+    ) -> Result<Vec<SystemUseEntry>, Error> {
+        let root_dot = rec.is_self() && rec.extent == self.primary.root.extent;
+        let from = if root_dot {
+            susp.root_offset
+        } else {
+            susp.skip
+        };
+        let mut entries = Vec::new();
+        let field = rec.system_use.get(usize::from(from)..).unwrap_or_default();
+        let mut next = susp::scan(field, &mut entries)?;
+        let (mut areas, mut total) = (0, 0u32);
+        while let Some(ce) = next {
+            areas += 1;
+            total = total.saturating_add(ce.len);
+            if areas > MAX_CONTINUATIONS || total > MAX_CONTINUATION_BYTES {
+                return Err(Error::TooLarge);
+            }
+            next = susp::scan(&self.continuation(ce)?, &mut entries)?;
+        }
+        Ok(entries)
+    }
+
+    /// The Rock Ridge name of a record, or `None` when it has none (and for `.` and `..`). The bytes are
+    /// as recorded: one path component, never empty, `.`, `..`, or holding `/` or a zero byte.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::BadSystemUse`] for a broken or unsafe name, [`Error::TooLarge`] over
+    /// [`MAX_NAME_BYTES`](crate::MAX_NAME_BYTES), and those of
+    /// [`system_use_entries`](Self::system_use_entries).
+    pub fn alternate_name(&self, susp: Susp, rec: &DirRecord) -> Result<Option<Vec<u8>>, Error> {
+        if rec.is_self() || rec.is_parent() {
+            return Ok(None);
+        }
+        rrip::alternate_name(&self.system_use_entries(susp, rec)?)
+    }
+
     /// Find a file or directory by `/`-separated path from the root. Empty components are skipped; `.`
-    /// and `..` are refused. Names compare as [`DirRecord::matches_name`] says.
+    /// and `..` are refused. Each component is compared first with the Rock Ridge names, byte for byte,
+    /// and then with the ISO names as [`DirRecord::matches_name`] says.
     ///
     /// # Errors
     ///
     /// [`Error::NotFound`], [`Error::NotADirectory`] for a non-directory in the middle of the path,
-    /// [`Error::InvalidPath`], and anything [`read_dir`](Self::read_dir) returns.
+    /// [`Error::InvalidPath`], and anything [`read_dir`](Self::read_dir) or
+    /// [`alternate_name`](Self::alternate_name) returns.
     pub fn lookup(&self, path: &str) -> Result<DirRecord, Error> {
         let mut current = self.primary.root.clone();
-        for part in path.split('/').filter(|p| !p.is_empty()) {
+        let mut parts = path.split('/').filter(|p| !p.is_empty()).peekable();
+        if parts.peek().is_none() {
+            return Ok(current);
+        }
+        let susp = self.susp()?;
+        for part in parts {
             if part == "." || part == ".." {
                 return Err(Error::InvalidPath);
             }
-            let entries = self.read_dir(&current)?;
-            current = entries
-                .into_iter()
-                .find(|r| r.matches_name(part))
-                .ok_or(Error::NotFound)?;
+            let (mut posix, mut iso) = (None, None);
+            for record in self.read_dir(&current)? {
+                if let Some(s) = susp {
+                    if self.alternate_name(s, &record)?.as_deref() == Some(part.as_bytes()) {
+                        posix = Some(record);
+                        break;
+                    }
+                }
+                if iso.is_none() && record.matches_name(part) {
+                    iso = Some(record);
+                }
+            }
+            current = posix.or(iso).ok_or(Error::NotFound)?;
         }
         Ok(current)
     }

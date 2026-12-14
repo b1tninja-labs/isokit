@@ -72,6 +72,10 @@ fn run(args: &[String]) -> Result<(), String> {
             writeln!(out, "volume id:        {}", text(&p.volume_id)).map_err(w)?;
             writeln!(out, "logical block:    {} bytes", p.logical_block_size).map_err(w)?;
             writeln!(out, "volume space:     {} blocks", p.volume_space_size).map_err(w)?;
+            match iso.susp().map_err(|e| e.to_string())? {
+                Some(s) => writeln!(out, "system use:       SUSP, skip {}", s.skip).map_err(w)?,
+                None => writeln!(out, "system use:       none").map_err(w)?,
+            }
             for d in iso.descriptors() {
                 writeln!(
                     out,
@@ -87,12 +91,22 @@ fn run(args: &[String]) -> Result<(), String> {
             let dir = iso
                 .lookup(rest.first().map_or("/", String::as_str))
                 .map_err(|e| e.to_string())?;
+            let susp = iso.susp().map_err(|e| e.to_string())?;
             for r in iso.read_dir(&dir).map_err(|e| e.to_string())? {
                 if r.is_self() || r.is_parent() {
                     continue;
                 }
                 let kind = if r.is_directory() { 'd' } else { '-' };
-                writeln!(out, "{kind} {:>10} {}", r.data_len, text(&r.identifier)).map_err(w)?;
+                let posix = match susp {
+                    Some(s) => iso.alternate_name(s, &r).map_err(|e| e.to_string())?,
+                    None => None,
+                };
+                // Names come from the image: control characters must not reach a terminal.
+                let name: String = text(posix.as_deref().unwrap_or(&r.identifier))
+                    .chars()
+                    .map(|c| if c.is_control() { '?' } else { c })
+                    .collect();
+                writeln!(out, "{kind} {:>10} {name}", r.data_len).map_err(w)?;
             }
             Ok(())
         }
