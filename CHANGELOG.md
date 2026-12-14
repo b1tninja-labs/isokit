@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (0.2.0)
+## 0.2.0 (published on crates.io)
 
 - The rest of Rock Ridge (2026-12-13): `Iso::attributes`, `Iso::symlink`, `Iso::rock_ridge_dir`, and `lookup` through
   relocated directories; `isokit ls` shows link targets. `rrip.posix`, `rrip.symlink`, `rrip.relocation` are `[ok]`.
