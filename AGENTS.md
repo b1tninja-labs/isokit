@@ -45,7 +45,7 @@ capture to the repository; `cargo package --list` must show text only.
 - Neighbours: `diskkit` (byte-source trait, partition tables), `vmlinuxkit` (reads the kernel bytes this crate hands over),
   `bootkit` (the El Torito catalog), `fatkit` (a FAT image inside an El Torito entry), `udfvol` (UDF, Python), `../iso9660` (the Python reader).
 - Do not create a GitHub repository for another project, push elsewhere, change visibility, run `cargo publish` or push a
-  `v*` tag. `publish = false` stays until the owner says otherwise; the rdpkit session coordinates publishing.
+  `v*` tag. 0.1.0 is on crates.io; a later release is the owner's decision and the rdpkit session coordinates publishing.
 - Never run `cargo fmt` or `cargo clippy --fix` outside this directory.
 - Do not raise `rust-version` without updating `clippy.toml`, `docs/msrv.md` and CI together.
 - Do not add a dependency without saying why in the commit message.

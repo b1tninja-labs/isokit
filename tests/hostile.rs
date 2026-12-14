@@ -87,6 +87,18 @@ fn hostile_a_directory_that_lists_itself_terminates() {
 }
 
 #[test]
+fn hostile_every_byte_of_a_multi_extent_file_can_be_damaged() {
+    let (img, _) = common::multi_volume([&[], &[], &[]]);
+    for at in 18 * SECTOR..18 * SECTOR + 260 {
+        for x in [0x00u8, 0x02, 0x80, 0x84, 0xFF] {
+            let mut d = img.clone();
+            d[at] = x;
+            exercise(&d);
+        }
+    }
+}
+
+#[test]
 fn hostile_every_byte_of_the_system_use_fields_can_be_damaged() {
     let tail = nm(0, b"tail");
     let su = [nm(1, b"head-"), ce(23, 0, tail.len() as u32)].concat();

@@ -1,7 +1,7 @@
 # Publishing isokit to crates.io
 
-Nothing here has been run. No crate is published, `publish = false` is set in `Cargo.toml`, and the decision to publish
-is the owner's; the `rdpkit` session coordinates publishing after the owner logs in. This page prepares the setup so that a
+`isokit` 0.1.0 is on crates.io (checked 2026-12-13) and `publish = false` is gone from `Cargo.toml` (commit 02366f7).
+The steps below were written before that. Releasing a later version is the owner's decision; the `rdpkit` session coordinates publishing after the owner logs in. This page prepares the setup so that a
 release is a tag push. It follows `vhdkit`'s and `vmlinuxkit`'s `docs/publishing.md`. Trusted Publishing facts:
 <https://crates.io/docs/trusted-publishing> (RFC 3691 is the design); re-read it before relying on a detail.
 

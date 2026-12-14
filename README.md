@@ -3,9 +3,9 @@
 Read-only, sans-I/O reader for ISO 9660 / ECMA-119 volumes, built so a bootable Linux ISO can be opened and its
 kernel taken out of it. No dependencies, no `unsafe`, `#![no_std]` with `alloc`, no I/O: the caller supplies the bytes.
 
-Status: M1 and the names part of M2. Reads the volume descriptor set, the primary volume descriptor, directories, files
-by Rock Ridge (POSIX) name or plain ISO name, and bounded file reads. **Not built:** the other Rock Ridge entries
-(attributes, symbolic links, relocated deep directories), Joliet, multi-section files. Nothing is published.
+Status: M1 and most of M2 (version 0.2.0, not yet on crates.io; 0.1.0 there is M1 only). Reads the volume descriptor set, the primary volume descriptor, directories, files
+by Rock Ridge (POSIX) name or plain ISO name, files in several sections (over 4 GiB), and bounded file reads.
+**Not built:** the other Rock Ridge entries (attributes, symbolic links, relocated deep directories) and Joliet.
 
 ## Use
 

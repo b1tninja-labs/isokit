@@ -101,7 +101,10 @@ fn file_directories_and_unbuilt_modes_are_named_errors() {
     );
     let mut f = iso.lookup("README.TXT").unwrap();
     f.flags.0 |= 0x80;
-    assert_eq!(iso.read_file(&f, 1 << 20).unwrap_err(), Error::MultiExtent);
+    assert!(matches!(
+        iso.read_file(&f, 1 << 20).unwrap_err(),
+        Error::BadRecord(_)
+    ));
     let mut f = iso.lookup("README.TXT").unwrap();
     f.file_unit_size = 1;
     assert_eq!(iso.read_file(&f, 1 << 20).unwrap_err(), Error::Interleaved);

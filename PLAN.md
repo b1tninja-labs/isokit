@@ -10,8 +10,8 @@ can be opened and its kernel, initrd and boot catalog taken out of it.
 
 - **Built (M1):** the volume descriptor set, the primary volume descriptor, directory records, a path looked up by its
   plain ISO name, and bounded reads of a file.
-- **M2, in progress:** what a Linux ISO needs. Rock Ridge names (over SUSP) are built; next are
-  catalog, files recorded in several sections, and the other Rock Ridge entries.
+- **M2, in progress:** what a Linux ISO needs. Rock Ridge names (over SUSP), the sector reads an El Torito parser
+  needs and files recorded in several sections are built; the other Rock Ridge entries are not.
 - **Later:** Joliet and the other descriptors, dates, path tables, the system area handed to `diskkit`, rare structures,
   a UDF-bridge flag, a small command.
 
@@ -36,7 +36,7 @@ Every row, its source and its state is in `ROADMAP.md`.
 ## Name
 
 `isokit`, free on crates.io on 2026-12-05 (`projecthub shells names --crates isokit`). The crates.io name `iso9660` is
-taken (0.1.1, checked 2026-11-17 by the Python project). `publish = false` stays until the owner decides to publish.
+taken (0.1.1, checked 2026-11-17 by the Python project). 0.1.0 has since been published (`CHANGELOG.md`).
 
 ## Hostile input
 

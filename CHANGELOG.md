@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased (0.1.0, not published)
+## Unreleased (0.2.0)
+
+- Breaking: a file recorded in several sections is one `DirRecord` (new field `further_sections`, `FileSection`,
+  `DirRecord::size`), and `Error::MultiExtent` is gone; reads run across the sections.
+
+- M2, names (2026-12-13): the System Use Sharing Protocol walk (`Iso::susp`, `system_use_entries`, continuation areas
+  with bounds) and Rock Ridge alternate names (`Iso::alternate_name`); `lookup` matches them before the ISO names;
+  `isokit ls` prints them (control characters as `?`); `Error::BadSystemUse`. `rrip.names` is `[ok]`, `rrip.susp` `[part]`.
+- `Iso::read_sector_at`: bounded reads by image sector, so `bootkit` can read an El Torito catalog and `fatkit` a boot
+  image; `eltorito.*` are `[ok]`.
+
+## 0.1.0 (published on crates.io)
 
 - Scaffold (2026-12-05) from `projecthub shells rust new isokit`; name free on crates.io that day.
 - M0 (2026-12-05): `PLAN.md`, `ROADMAP.md` (35 rows, owner decisions D1 to D8), `docs/sources.md`.
@@ -12,9 +23,4 @@
 - crates.io preparation: `repository`, keywords, categories, an `include` allow-list, `release.yml`, `docs/publishing.md`.
 - The private GitHub repository <https://github.com/b1tninja-labs/isokit> was created and pushed on 2026-12-05 at the owner's
   word (the first attempt was refused by the session's permission classifier). Visibility is unchanged: private.
-- Nothing is published; `publish = false`.
-- M2, names (2026-12-13): the System Use Sharing Protocol walk (`Iso::susp`, `system_use_entries`, continuation areas
-  with bounds) and Rock Ridge alternate names (`Iso::alternate_name`); `lookup` matches them before the ISO names;
-  `isokit ls` prints them (control characters as `?`); `Error::BadSystemUse`. `rrip.names` is `[ok]`, `rrip.susp` `[part]`.
-- `Iso::read_sector_at`: bounded reads by image sector, so `bootkit` can read an El Torito catalog and `fatkit` a boot
-  image; `eltorito.*` are `[ok]`.
+- `publish = false` was removed for the 0.1.0 release (owner decision, 2026-12-05).

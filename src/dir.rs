@@ -35,7 +35,26 @@ impl FileFlags {
     }
 }
 
-/// One directory record. `identifier` is the raw file identifier: for a directory the bytes of its name,
+/// A later file section of a file recorded in more than one (7.5.1), in the order of its records.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FileSection {
+    /// Logical block number of the first block of the extent.
+    pub extent: u32,
+    /// Extended attribute record length in blocks.
+    pub extended_attribute_len: u8,
+    /// Data length of this section in bytes.
+    pub data_len: u32,
+    /// File unit size, nonzero only if interleaved.
+    pub file_unit_size: u8,
+    /// Interleave gap size, nonzero only if interleaved.
+    pub interleave_gap: u8,
+    /// Volume sequence number.
+    pub volume_sequence_number: u16,
+}
+
+/// One file or directory: its directory record, or for a file in several sections its records joined by
+/// [`Iso::read_dir`](crate::Iso::read_dir). The fields describe the first record, except `system_use`, which
+/// is the last record's (SUSP 4), and `further_sections`. `identifier` is the raw file identifier: for a directory the bytes of its name,
 /// or the single byte 0x00 (itself) or 0x01 (parent); for a file `NAME.EXT;1`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DirRecord {
@@ -45,7 +64,8 @@ pub struct DirRecord {
     pub extended_attribute_len: u8,
     /// Logical block number of the first block of the extent (BP 3 to 10).
     pub extent: u32,
-    /// Data length of the file section in bytes, without any extended attribute record (BP 11 to 18).
+    /// Data length of the first file section in bytes, without any extended attribute record (BP 11 to 18).
+    /// [`size`](Self::size) is the length of the whole file.
     pub data_len: u32,
     /// Recording date and time, seven raw bytes (BP 19 to 25).
     pub recorded: [u8; 7],
@@ -61,6 +81,8 @@ pub struct DirRecord {
     pub identifier: Vec<u8>,
     /// The system use field, which includes a trailing padding byte if the record needed one.
     pub system_use: Vec<u8>,
+    /// The file sections after the first; empty for almost every file.
+    pub further_sections: Vec<FileSection>,
 }
 
 impl DirRecord {
@@ -98,8 +120,39 @@ impl DirRecord {
             volume_sequence_number: both16(&buf[28..32], "volume sequence number")?,
             identifier: buf[33..33 + fi].to_vec(),
             system_use: buf[su_start..len].to_vec(),
+            further_sections: Vec::new(),
         };
         Ok((record, len))
+    }
+
+    /// The length of the file in bytes: the sum of its sections (7.5.2).
+    #[must_use]
+    pub fn size(&self) -> u64 {
+        self.further_sections
+            .iter()
+            .fold(u64::from(self.data_len), |sum, s| {
+                sum.saturating_add(u64::from(s.data_len))
+            })
+    }
+
+    /// Append the next record of a multi-extent file (10.2: same identifier and associated bit).
+    pub(crate) fn join(&mut self, next: Self) -> Result<(), Error> {
+        if next.identifier != self.identifier
+            || next.is_directory()
+            || next.flags.is_associated() != self.flags.is_associated()
+        {
+            return Err(Error::BadRecord("multi-extent file has no final record"));
+        }
+        self.further_sections.push(FileSection {
+            extent: next.extent,
+            extended_attribute_len: next.extended_attribute_len,
+            data_len: next.data_len,
+            file_unit_size: next.file_unit_size,
+            interleave_gap: next.interleave_gap,
+            volume_sequence_number: next.volume_sequence_number,
+        });
+        self.system_use = next.system_use;
+        Ok(())
     }
 
     /// Whether the record identifies a directory.
@@ -120,10 +173,15 @@ impl DirRecord {
         self.identifier == [0x01]
     }
 
-    /// Whether the file section is recorded in interleaved mode (10.1.8, 10.1.9).
+    /// Whether any file section is recorded in interleaved mode (10.1.8, 10.1.9).
     #[must_use]
-    pub const fn is_interleaved(&self) -> bool {
-        self.file_unit_size != 0 || self.interleave_gap != 0
+    pub fn is_interleaved(&self) -> bool {
+        self.file_unit_size != 0
+            || self.interleave_gap != 0
+            || self
+                .further_sections
+                .iter()
+                .any(|s| s.file_unit_size != 0 || s.interleave_gap != 0)
     }
 
     /// Whether `name` names this record, comparing ASCII case-insensitively. A file name matches with

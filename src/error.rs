@@ -41,8 +41,6 @@ pub enum Error {
     IsADirectory,
     /// The path has a `.` or `..` component.
     InvalidPath,
-    /// The file is recorded in more than one file section (not built yet).
-    MultiExtent,
     /// The file section is recorded in interleaved mode (not built yet).
     Interleaved,
 }
@@ -66,7 +64,6 @@ impl fmt::Display for Error {
             Self::NotADirectory => f.write_str("not a directory"),
             Self::IsADirectory => f.write_str("is a directory"),
             Self::InvalidPath => f.write_str("invalid path"),
-            Self::MultiExtent => f.write_str("file has more than one file section"),
             Self::Interleaved => f.write_str("interleaved file section"),
         }
     }

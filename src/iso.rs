@@ -83,11 +83,11 @@ impl<S: ByteSource> Iso<S> {
         u64::from(self.primary.logical_block_size)
     }
 
-    /// Byte offset of the data of `rec` (after any extended attribute record, 7.4.4.3), checked to lie
-    /// inside the declared volume space and inside the source.
-    fn data_range(&self, rec: &DirRecord) -> Result<u64, Error> {
-        let start = (u64::from(rec.extent) + u64::from(rec.extended_attribute_len)) * self.block();
-        let end = start + u64::from(rec.data_len);
+    /// Byte offset of the data of a file section (after any extended attribute record, 7.4.4.3), checked
+    /// to lie inside the declared volume space and inside the source.
+    fn extent_range(&self, extent: u32, ear: u8, len: u32) -> Result<u64, Error> {
+        let start = (u64::from(extent) + u64::from(ear)) * self.block();
+        let end = start + u64::from(len);
         if end > u64::from(self.primary.volume_space_size) * self.block() {
             return Err(Error::OutOfVolume);
         }
@@ -97,12 +97,33 @@ impl<S: ByteSource> Iso<S> {
         Ok(start)
     }
 
-    /// Every record of a directory, including the `.` and `..` entries, in recorded order.
+    /// The first section of `rec`.
+    fn data_range(&self, rec: &DirRecord) -> Result<u64, Error> {
+        self.extent_range(rec.extent, rec.extended_attribute_len, rec.data_len)
+    }
+
+    /// Every section of `rec` as (start, length), all checked before any is used. A section on another
+    /// volume of the set is refused: the source is one volume.
+    fn sections(&self, rec: &DirRecord) -> Result<Vec<(u64, u64)>, Error> {
+        let mut out = vec![(self.data_range(rec)?, u64::from(rec.data_len))];
+        for s in &rec.further_sections {
+            if s.volume_sequence_number != rec.volume_sequence_number {
+                return Err(Error::BadRecord("file section on another volume"));
+            }
+            let start = self.extent_range(s.extent, s.extended_attribute_len, s.data_len)?;
+            out.push((start, u64::from(s.data_len)));
+        }
+        Ok(out)
+    }
+
+    /// Every entry of a directory, including `.` and `..`, in recorded order. The records of a file in
+    /// several sections are one entry (7.5.1).
     ///
     /// # Errors
     ///
     /// [`Error::NotADirectory`], [`Error::TooLarge`] over [`MAX_DIR_BYTES`], [`Error::OutOfVolume`],
-    /// [`Error::Truncated`], or [`Error::BadRecord`] and [`Error::BothByteOrder`] for a bad record.
+    /// [`Error::Truncated`], or [`Error::BadRecord`] and [`Error::BothByteOrder`] for a bad record or a
+    /// multi-extent file whose records do not reach a final one.
     pub fn read_dir(&self, dir: &DirRecord) -> Result<Vec<DirRecord>, Error> {
         if !dir.is_directory() {
             return Err(Error::NotADirectory);
@@ -114,7 +135,9 @@ impl<S: ByteSource> Iso<S> {
         let mut data = vec![0u8; dir.data_len as usize];
         self.source.read_at(start, &mut data)?;
         let sector = SECTOR_SIZE as usize;
-        let mut records = Vec::new();
+        let mut records: Vec<DirRecord> = Vec::new();
+        // The last entry still waits for its final record.
+        let mut open = false;
         let mut pos = 0;
         while pos < data.len() {
             let sector_end = ((pos / sector + 1) * sector).min(data.len());
@@ -124,8 +147,19 @@ impl<S: ByteSource> Iso<S> {
                 continue;
             }
             let (record, len) = DirRecord::parse(&data[pos..sector_end])?;
-            records.push(record);
             pos += len;
+            let more = record.flags.is_multi_extent();
+            if more && record.is_directory() {
+                return Err(Error::BadRecord("directory marked multi-extent"));
+            }
+            match records.last_mut() {
+                Some(file) if open => file.join(record)?,
+                _ => records.push(record),
+            }
+            open = more;
+        }
+        if open {
+            return Err(Error::BadRecord("multi-extent file has no final record"));
         }
         Ok(records)
     }
@@ -256,8 +290,9 @@ impl<S: ByteSource> Iso<S> {
         if rec.is_interleaved() {
             return Err(Error::Interleaved);
         }
-        if rec.flags.is_multi_extent() {
-            return Err(Error::MultiExtent);
+        // A record taken on its own, not joined by `read_dir`, is only part of its file.
+        if rec.flags.is_multi_extent() && rec.further_sections.is_empty() {
+            return Err(Error::BadRecord("multi-extent file has no final record"));
         }
         Ok(())
     }
@@ -267,9 +302,9 @@ impl<S: ByteSource> Iso<S> {
     ///
     /// # Errors
     ///
-    /// [`Error::IsADirectory`], [`Error::Interleaved`], [`Error::MultiExtent`],
-    /// [`Error::OutOfVolume`] when the extent leaves the volume space, [`Error::Truncated`] when it
-    /// leaves the source.
+    /// [`Error::IsADirectory`], [`Error::Interleaved`], [`Error::BadRecord`] for a partial multi-extent
+    /// record or a section on another volume, [`Error::OutOfVolume`] when an extent leaves the volume
+    /// space, [`Error::Truncated`] when it leaves the source.
     pub fn read_file_at(
         &self,
         rec: &DirRecord,
@@ -277,14 +312,24 @@ impl<S: ByteSource> Iso<S> {
         buf: &mut [u8],
     ) -> Result<usize, Error> {
         Self::check_file(rec)?;
-        let start = self.data_range(rec)?;
-        let length = u64::from(rec.data_len);
-        if offset >= length {
-            return Ok(0);
+        let mut skip = offset;
+        let mut done = 0;
+        for (start, length) in self.sections(rec)? {
+            if done == buf.len() {
+                break;
+            }
+            if skip >= length {
+                skip -= length;
+                continue;
+            }
+            let room = buf.len() - done;
+            let n = usize::try_from(length - skip).map_or(room, |rest| rest.min(room));
+            self.source
+                .read_at(start + skip, &mut buf[done..done + n])?;
+            done += n;
+            skip = 0;
         }
-        let n = usize::try_from(length - offset).map_or(buf.len(), |rest| rest.min(buf.len()));
-        self.source.read_at(start + offset, &mut buf[..n])?;
-        Ok(n)
+        Ok(done)
     }
 
     /// Read a whole file into memory, refusing one longer than `max_len` bytes.
@@ -292,15 +337,16 @@ impl<S: ByteSource> Iso<S> {
     /// # Errors
     ///
     /// [`Error::TooLarge`] when the file is longer than `max_len`, and those of
-    /// [`read_file_at`](Self::read_file_at). The extent is checked against the source before any
+    /// [`read_file_at`](Self::read_file_at). Every extent is checked against the source before any
     /// buffer is allocated.
     pub fn read_file(&self, rec: &DirRecord, max_len: u64) -> Result<Vec<u8>, Error> {
         Self::check_file(rec)?;
-        if u64::from(rec.data_len) > max_len {
+        if rec.size() > max_len {
             return Err(Error::TooLarge);
         }
-        self.data_range(rec)?;
-        let mut out = vec![0u8; rec.data_len as usize];
+        self.sections(rec)?;
+        let len = usize::try_from(rec.size()).map_err(|_| Error::TooLarge)?;
+        let mut out = vec![0u8; len];
         let n = self.read_file_at(rec, 0, &mut out)?;
         out.truncate(n);
         Ok(out)

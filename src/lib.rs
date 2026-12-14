@@ -30,7 +30,7 @@ mod source;
 mod susp;
 mod volume;
 
-pub use dir::{DirRecord, FileFlags};
+pub use dir::{DirRecord, FileFlags, FileSection};
 pub use error::Error;
 pub use iso::{Iso, MAX_DIR_BYTES};
 pub use rrip::MAX_NAME_BYTES;

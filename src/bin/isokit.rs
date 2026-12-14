@@ -106,7 +106,7 @@ fn run(args: &[String]) -> Result<(), String> {
                     .chars()
                     .map(|c| if c.is_control() { '?' } else { c })
                     .collect();
-                writeln!(out, "{kind} {:>10} {name}", r.data_len).map_err(w)?;
+                writeln!(out, "{kind} {:>10} {name}", r.size()).map_err(w)?;
             }
             Ok(())
         }

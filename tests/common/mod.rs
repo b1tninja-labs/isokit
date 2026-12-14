@@ -146,6 +146,26 @@ pub fn nm(flags: u8, content: &[u8]) -> Vec<u8> {
     sue(*b"NM", &d)
 }
 
+/// A file in three sections over the kernel blocks: all of block 22, 100 bytes of block 21, then 904
+/// bytes of block 23, reached through an extended attribute record of one block from extent 22. Returns the
+/// image and the file's bytes. `su` is the system use field of each of the three records.
+pub fn multi_volume(su: [&[u8]; 3]) -> (Vec<u8>, Vec<u8>) {
+    let img = volume();
+    let at = |block: usize, len: usize| img[block * SECTOR..block * SECTOR + len].to_vec();
+    let want = [at(22, SECTOR), at(21, 100), at(23, 904)].concat();
+    let root = dir_extent(&[
+        rec(18, 2048, 2, &[0]),
+        rec(18, 2048, 2, &[1]),
+        rec_with(22, 2048, 0x80, b"BIG.;1", 0, su[0]),
+        rec_with(21, 100, 0x80, b"BIG.;1", 0, su[1]),
+        rec_with(22, 904, 0, b"BIG.;1", 1, su[2]),
+        rec(20, README.len() as u32, 0, b"README.TXT;1"),
+    ]);
+    let mut out = img.clone();
+    out[18 * SECTOR..19 * SECTOR].copy_from_slice(&root);
+    (out, want)
+}
+
 /// [`volume`] with SUSP: the root `.` record has `SP` with the given skip, and the root directory holds
 /// `files` (identifier, system use field), each naming the `README` data at block 20. Block 23 is the
 /// last kernel block; `area` overwrites it, for continuation areas.
