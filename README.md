@@ -5,7 +5,7 @@ kernel taken out of it. No dependencies, no `unsafe`, `#![no_std]` with `alloc`,
 
 Status: M1 and the names part of M2. Reads the volume descriptor set, the primary volume descriptor, directories, files
 by Rock Ridge (POSIX) name or plain ISO name, and bounded file reads. **Not built:** the other Rock Ridge entries
-(attributes, symbolic links, relocated deep directories), El Torito, Joliet, multi-section files. Nothing is published.
+(attributes, symbolic links, relocated deep directories), Joliet, multi-section files. Nothing is published.
 
 ## Use
 
@@ -21,6 +21,11 @@ fn kernel(image: &[u8]) -> Result<Vec<u8>, isokit::Error> {
 
 `ByteSource` is a trait with `len` and an exact `read_at`; a byte slice implements it, and so can a memory map or
 positioned reads on a file. `read_file_at` fills a buffer without loading a whole file.
+
+## Booting structures
+
+The El Torito boot catalog is read by [`bootkit`](https://github.com/b1tninja-labs/bootkit), which parses bytes the
+caller supplies. Find the boot record in `descriptors()`, read sectors with `read_sector_at`, and pass them on.
 
 ## Command
 

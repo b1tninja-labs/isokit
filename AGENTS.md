@@ -10,7 +10,8 @@ Python reader `../iso9660` is a different project and is not edited from here.
 
 As of 2026-12-05 M0 (sources, plan, roadmap) and M1 (primary volume descriptor, directory records, path lookup, bounded
 reads) are done: 12 `[ok]` rows (one is the `cli` feature) and one `[part]`, each checked by mutation. Rock Ridge names (over SUSP) were built on
-2026-12-13; the other Rock Ridge rows, El Torito and Joliet are not. Their documents are outside the repository, listed in
+2026-12-13; the other Rock Ridge rows and Joliet are not. The El Torito catalog is `bootkit`'s; do
+not write a second parser here. Their documents are outside the repository, listed in
 `docs/sources.md` (ROADMAP D2). Do not write parser code for a row whose source is unread.
 
 ## Commands
@@ -42,7 +43,7 @@ capture to the repository; `cargo package --list` must show text only.
   Tests for unbuilt rows are `#[ignore]` stubs under `tests/` whose reason names the row id; fill them in, never delete.
   Test volumes are built by `tests/common/mod.rs` from the standard's clauses, never by the reader's own code.
 - Neighbours: `diskkit` (byte-source trait, partition tables), `vmlinuxkit` (reads the kernel bytes this crate hands over),
-  `fatkit` (a FAT image inside an El Torito entry), `udfvol` (UDF, Python), `../iso9660` (the Python reader).
+  `bootkit` (the El Torito catalog), `fatkit` (a FAT image inside an El Torito entry), `udfvol` (UDF, Python), `../iso9660` (the Python reader).
 - Do not create a GitHub repository for another project, push elsewhere, change visibility, run `cargo publish` or push a
   `v*` tag. `publish = false` stays until the owner says otherwise; the rdpkit session coordinates publishing.
 - Never run `cargo fmt` or `cargo clippy --fix` outside this directory.

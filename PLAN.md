@@ -10,7 +10,7 @@ can be opened and its kernel, initrd and boot catalog taken out of it.
 
 - **Built (M1):** the volume descriptor set, the primary volume descriptor, directory records, a path looked up by its
   plain ISO name, and bounded reads of a file.
-- **M2, in progress:** what a Linux ISO needs. Rock Ridge names (over SUSP) are built; next are the El Torito boot
+- **M2, in progress:** what a Linux ISO needs. Rock Ridge names (over SUSP) are built; next are
   catalog, files recorded in several sections, and the other Rock Ridge entries.
 - **Later:** Joliet and the other descriptors, dates, path tables, the system area handed to `diskkit`, rare structures,
   a UDF-bridge flag, a small command.
@@ -25,6 +25,8 @@ Every row, its source and its state is in `ROADMAP.md`.
   caller takes the bytes of `/boot/vmlinuz` out of the ISO with this crate and hands them to that one. Neither crate
   depends on the other (ROADMAP D8).
 - A UDF volume is `udfvol` (Python today). This crate may flag that a UDF bridge is present (`udf.bridge`), never read it.
+- The El Torito boot catalog is `bootkit`'s (`bootkit::eltorito`). This crate finds the boot record and reads the image by
+  sector (`read_sector_at`); it does not parse the catalog, and neither crate depends on the other.
 - A FAT image inside an El Torito entry is `fatkit`'s; this crate reports its bytes.
 - A partition table in the system area is `diskkit`'s; this crate hands over the bytes (`sysarea.read`).
 - `../iso9660` is the Python reader (ECMA-119 5th edition, Joliet identifiers read, 32-bit lengths only, Rock Ridge and

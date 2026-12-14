@@ -8,7 +8,8 @@
 //!
 //! It reads the primary volume descriptor, directory records, a path by name (the Rock Ridge name where the
 //! volume records one, else the ISO name), and bounded file reads. The other Rock Ridge entries, Joliet,
-//! El Torito and the path tables are rows of `ROADMAP.md` that are not built.
+//! and the path tables are rows of `ROADMAP.md` that are not built. The El Torito boot catalog is
+//! `bootkit`'s: [`Iso::read_sector_at`] hands it the bytes.
 //!
 //! ```
 //! use isokit::Iso;

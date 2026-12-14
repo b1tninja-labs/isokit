@@ -52,6 +52,27 @@ impl<S: ByteSource> Iso<S> {
         &self.descriptors
     }
 
+    /// Read exactly `buf.len()` bytes starting `offset` bytes into logical sector `sector` of the image.
+    /// This is for structures that address the image and not a file, such as an El Torito boot catalog
+    /// or boot image, which another parser reads; this crate does not look inside them. The read is
+    /// bounded by the source only, not by the declared volume space.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Truncated`] when the range leaves the source (nothing is read), or what the source returns.
+    pub fn read_sector_at(&self, sector: u32, offset: u64, buf: &mut [u8]) -> Result<(), Error> {
+        let start = (u64::from(sector) * u64::from(SECTOR_SIZE))
+            .checked_add(offset)
+            .ok_or(Error::Truncated)?;
+        let end = start
+            .checked_add(buf.len() as u64)
+            .ok_or(Error::Truncated)?;
+        if end > self.source.len() {
+            return Err(Error::Truncated);
+        }
+        self.source.read_at(start, buf)
+    }
+
     /// The root directory record.
     #[must_use]
     pub const fn root(&self) -> &DirRecord {

@@ -16,3 +16,5 @@
 - M2, names (2026-12-13): the System Use Sharing Protocol walk (`Iso::susp`, `system_use_entries`, continuation areas
   with bounds) and Rock Ridge alternate names (`Iso::alternate_name`); `lookup` matches them before the ISO names;
   `isokit ls` prints them (control characters as `?`); `Error::BadSystemUse`. `rrip.names` is `[ok]`, `rrip.susp` `[part]`.
+- `Iso::read_sector_at`: bounded reads by image sector, so `bootkit` can read an El Torito catalog and `fatkit` a boot
+  image; `eltorito.*` are `[ok]`.
