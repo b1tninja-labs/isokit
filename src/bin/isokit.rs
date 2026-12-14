@@ -12,7 +12,7 @@ use std::fs::File;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
-use isokit::{ByteSource, Error, Iso};
+use isokit::{ByteSource, DirRecord, Error, Iso};
 
 /// A file as a [`ByteSource`]: positioned reads, no seeking state.
 struct FileSource {
@@ -55,6 +55,14 @@ fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).trim_end().to_string()
 }
 
+/// Names and link targets come from the image: control characters must not reach a terminal.
+fn shown(bytes: &[u8]) -> String {
+    text(bytes)
+        .chars()
+        .map(|c| if c.is_control() { '?' } else { c })
+        .collect()
+}
+
 fn open(path: &str) -> Result<Iso<FileSource>, String> {
     let file = File::open(path).map_err(|e| format!("{path}: {e}"))?;
     let len = file.metadata().map_err(|e| format!("{path}: {e}"))?.len();
@@ -92,21 +100,34 @@ fn run(args: &[String]) -> Result<(), String> {
                 .lookup(rest.first().map_or("/", String::as_str))
                 .map_err(|e| e.to_string())?;
             let susp = iso.susp().map_err(|e| e.to_string())?;
-            for r in iso.read_dir(&dir).map_err(|e| e.to_string())? {
-                if r.is_self() || r.is_parent() {
-                    continue;
-                }
-                let kind = if r.is_directory() { 'd' } else { '-' };
-                let posix = match susp {
-                    Some(s) => iso.alternate_name(s, &r).map_err(|e| e.to_string())?,
+            let entries: Vec<(Option<Vec<u8>>, DirRecord)> = match susp {
+                Some(s) => iso
+                    .rock_ridge_dir(s, &dir)
+                    .map_err(|e| e.to_string())?
+                    .into_iter()
+                    .map(|e| (e.name, e.record))
+                    .collect(),
+                None => iso
+                    .read_dir(&dir)
+                    .map_err(|e| e.to_string())?
+                    .into_iter()
+                    .filter(|r| !r.is_self() && !r.is_parent())
+                    .map(|r| (None, r))
+                    .collect(),
+            };
+            for (posix, r) in entries {
+                let link = match susp {
+                    Some(s) => iso.symlink(s, &r).map_err(|e| e.to_string())?,
                     None => None,
                 };
-                // Names come from the image: control characters must not reach a terminal.
-                let name: String = text(posix.as_deref().unwrap_or(&r.identifier))
-                    .chars()
-                    .map(|c| if c.is_control() { '?' } else { c })
-                    .collect();
-                writeln!(out, "{kind} {:>10} {name}", r.size()).map_err(w)?;
+                let name = shown(posix.as_deref().unwrap_or(&r.identifier));
+                if let Some(to) = link {
+                    writeln!(out, "l {:>10} {name} -> {}", r.size(), shown(&to))
+                } else {
+                    let kind = if r.is_directory() { 'd' } else { '-' };
+                    writeln!(out, "{kind} {:>10} {name}", r.size())
+                }
+                .map_err(w)?;
             }
             Ok(())
         }

@@ -2,6 +2,8 @@
 
 ## Unreleased (0.2.0)
 
+- The rest of Rock Ridge (2026-12-13): `Iso::attributes`, `Iso::symlink`, `Iso::rock_ridge_dir`, and `lookup` through
+  relocated directories; `isokit ls` shows link targets. `rrip.posix`, `rrip.symlink`, `rrip.relocation` are `[ok]`.
 - Breaking: a file recorded in several sections is one `DirRecord` (new field `further_sections`, `FileSection`,
   `DirRecord::size`), and `Error::MultiExtent` is gone; reads run across the sections.
 

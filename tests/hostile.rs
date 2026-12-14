@@ -23,6 +23,9 @@ fn exercise(bytes: &[u8]) {
             if let Ok(Some(susp)) = iso.susp() {
                 let _ = iso.alternate_name(susp, &r);
                 let _ = iso.system_use_entries(susp, &r);
+                let _ = iso.attributes(susp, &r);
+                let _ = iso.symlink(susp, &r);
+                let _ = iso.rock_ridge_dir(susp, &r);
             }
             if r.is_self() || r.is_parent() {
                 continue;

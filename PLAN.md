@@ -10,8 +10,8 @@ can be opened and its kernel, initrd and boot catalog taken out of it.
 
 - **Built (M1):** the volume descriptor set, the primary volume descriptor, directory records, a path looked up by its
   plain ISO name, and bounded reads of a file.
-- **M2, in progress:** what a Linux ISO needs. Rock Ridge names (over SUSP), the sector reads an El Torito parser
-  needs and files recorded in several sections are built; the other Rock Ridge entries are not.
+- **Built (M2):** what a Linux ISO needs. Rock Ridge (over SUSP): names, attributes, symbolic links and relocated
+  directories; the sector reads an El Torito parser needs; files recorded in several sections.
 - **Later:** Joliet and the other descriptors, dates, path tables, the system area handed to `diskkit`, rare structures,
   a UDF-bridge flag, a small command.
 

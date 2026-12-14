@@ -6,8 +6,8 @@ use alloc::vec::Vec;
 use crate::susp::{self, Continuation};
 use crate::volume::{self, DescriptorInfo};
 use crate::{
-    ByteSource, DirRecord, Error, MAX_CONTINUATION_BYTES, MAX_CONTINUATIONS, PrimaryVolume,
-    SECTOR_SIZE, Susp, SystemUseEntry, rrip,
+    Attributes, ByteSource, DirRecord, Error, MAX_CONTINUATION_BYTES, MAX_CONTINUATIONS,
+    PrimaryVolume, RockRidgeEntry, SECTOR_SIZE, Susp, SystemUseEntry, rrip,
 };
 
 /// Local policy, not in the text: the largest directory this reader will load (16 MiB). A directory is
@@ -246,9 +246,112 @@ impl<S: ByteSource> Iso<S> {
         rrip::alternate_name(&self.system_use_entries(susp, rec)?)
     }
 
+    /// The mode, owner, device number and time stamps Rock Ridge records for a file or directory.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::BadSystemUse`] for a malformed or repeated entry, and those of
+    /// [`system_use_entries`](Self::system_use_entries).
+    pub fn attributes(&self, susp: Susp, rec: &DirRecord) -> Result<Attributes, Error> {
+        // The root record of the descriptor has no system use field; its `.` record does.
+        if *rec == self.primary.root {
+            let dot = self.read_dir(rec)?.into_iter().find(DirRecord::is_self);
+            let dot = dot.ok_or(Error::BadRecord("root without a `.` record"))?;
+            return rrip::attributes(&self.system_use_entries(susp, &dot)?);
+        }
+        rrip::attributes(&self.system_use_entries(susp, rec)?)
+    }
+
+    /// The target of a symbolic link, or `None` for any other record. The bytes are as recorded and
+    /// joined with `/`; they may be absolute or climb with `..`. This crate never follows one: a caller
+    /// that does must keep it inside its own root and bound the chain.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::BadSystemUse`] for a broken `SL` chain, [`Error::TooLarge`] at
+    /// [`MAX_LINK_BYTES`](crate::MAX_LINK_BYTES), and those of
+    /// [`system_use_entries`](Self::system_use_entries).
+    pub fn symlink(&self, susp: Susp, rec: &DirRecord) -> Result<Option<Vec<u8>>, Error> {
+        rrip::symlink(&self.system_use_entries(susp, rec)?)
+    }
+
+    /// The directory a `CL` entry of `dir` names: the moved directory's own `.` record, whose `..` record
+    /// must name `dir` as the original parent.
+    fn relocated(&self, susp: Susp, dir: &DirRecord, block: u32) -> Result<DirRecord, Error> {
+        if block == dir.extent || block == self.primary.root.extent {
+            return Err(Error::BadSystemUse(
+                "CL points at the root or its directory",
+            ));
+        }
+        let start = self.extent_range(block, 0, SECTOR_SIZE)?;
+        let mut sector = vec![0u8; SECTOR_SIZE as usize];
+        self.source.read_at(start, &mut sector)?;
+        let (dot, len) = DirRecord::parse(&sector)?;
+        let (dotdot, _) = DirRecord::parse(&sector[len..])?;
+        if !dot.is_self() || !dot.is_directory() || dot.extent != block || !dotdot.is_parent() {
+            return Err(Error::BadSystemUse("CL does not point at a directory"));
+        }
+        let parent = rrip::link(&self.system_use_entries(susp, &dotdot)?, *b"PL")?;
+        if parent != Some(dir.extent) {
+            return Err(Error::BadSystemUse("CL target has another original parent"));
+        }
+        Ok(dot)
+    }
+
+    /// One record of `dir` as POSIX sees it: nothing for `.`, `..` and a directory marked `RE`; the moved
+    /// directory in place of a record with `CL`.
+    fn rock_ridge_entry(
+        &self,
+        susp: Susp,
+        dir: &DirRecord,
+        record: DirRecord,
+    ) -> Result<Option<RockRidgeEntry>, Error> {
+        if record.is_self() || record.is_parent() {
+            return Ok(None);
+        }
+        let entries = self.system_use_entries(susp, &record)?;
+        if rrip::is_relocated(&entries) {
+            return Ok(None);
+        }
+        let name = rrip::alternate_name(&entries)?;
+        let record = match rrip::link(&entries, *b"CL")? {
+            Some(block) => {
+                let mut moved = self.relocated(susp, dir, block)?;
+                moved.identifier = record.identifier;
+                moved
+            }
+            None => record,
+        };
+        Ok(Some(RockRidgeEntry { name, record }))
+    }
+
+    /// The entries of a directory in the hierarchy Rock Ridge describes: without `.` and `..`, without
+    /// the places deep directories were moved to, and with each moved directory back where it belongs.
+    /// A crafted volume can still make directories contain one another, as plain records can, so a
+    /// recursive walker remembers the extents it has visited.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`read_dir`](Self::read_dir) and [`alternate_name`](Self::alternate_name), and
+    /// [`Error::BadSystemUse`] for a `CL` entry whose target does not name this directory as parent.
+    pub fn rock_ridge_dir(
+        &self,
+        susp: Susp,
+        dir: &DirRecord,
+    ) -> Result<Vec<RockRidgeEntry>, Error> {
+        let mut out = Vec::new();
+        for record in self.read_dir(dir)? {
+            if let Some(entry) = self.rock_ridge_entry(susp, dir, record)? {
+                out.push(entry);
+            }
+        }
+        Ok(out)
+    }
+
     /// Find a file or directory by `/`-separated path from the root. Empty components are skipped; `.`
     /// and `..` are refused. Each component is compared first with the Rock Ridge names, byte for byte,
-    /// and then with the ISO names as [`DirRecord::matches_name`] says.
+    /// and then with the ISO names as [`DirRecord::matches_name`] says. With Rock Ridge the path is one of
+    /// [`rock_ridge_dir`](Self::rock_ridge_dir); a symbolic link is returned, never followed.
     ///
     /// # Errors
     ///
@@ -268,13 +371,21 @@ impl<S: ByteSource> Iso<S> {
             }
             let (mut posix, mut iso) = (None, None);
             for record in self.read_dir(&current)? {
-                if let Some(s) = susp {
-                    if self.alternate_name(s, &record)?.as_deref() == Some(part.as_bytes()) {
-                        posix = Some(record);
-                        break;
+                let iso_name = record.matches_name(part);
+                let record = match susp {
+                    Some(s) => {
+                        let Some(entry) = self.rock_ridge_entry(s, &current, record)? else {
+                            continue;
+                        };
+                        if entry.name.as_deref() == Some(part.as_bytes()) {
+                            posix = Some(entry.record);
+                            break;
+                        }
+                        entry.record
                     }
-                }
-                if iso.is_none() && record.matches_name(part) {
+                    None => record,
+                };
+                if iso.is_none() && iso_name {
                     iso = Some(record);
                 }
             }

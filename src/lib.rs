@@ -33,7 +33,9 @@ mod volume;
 pub use dir::{DirRecord, FileFlags, FileSection};
 pub use error::Error;
 pub use iso::{Iso, MAX_DIR_BYTES};
-pub use rrip::MAX_NAME_BYTES;
+pub use rrip::{
+    Attributes, MAX_LINK_BYTES, MAX_NAME_BYTES, PosixAttributes, RockRidgeEntry, TimeStamp, Times,
+};
 pub use source::ByteSource;
 pub use susp::{MAX_CONTINUATION_BYTES, MAX_CONTINUATIONS, Susp, SystemUseEntry};
 pub use volume::{DescriptorInfo, DescriptorKind, PrimaryVolume};

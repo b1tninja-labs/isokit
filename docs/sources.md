@@ -72,8 +72,8 @@ catalog field offset or platform id is stated anywhere in this repository from m
 ## Fetched 2026-12-05 (owner approved the download in this session; third-party copies, no stated licence)
 
 Kept OUT of this repository and never redistributed: `D:\reference\isokit-sources\` (PDFs, plus `pdftotext -layout` text beside
-them). Fetched with `curl` on 2026-12-05. First pages checked to be the named documents; SUSP §4 to §6 and RRIP §3, §4.1.4,
-§4.1.5 and §4.3 were read on 2026-12-13 for `rrip.susp` and `rrip.names`; the rest, and El Torito, are unread.
+them). Fetched with `curl` on 2026-12-05. First pages checked to be the named documents; SUSP §4 to §6 and RRIP §3 to §4.3
+(but not §4.1.7, sparse files) were read on 2026-12-13 for the `rrip.*` rows; El Torito is `bootkit`'s to read.
 
 | File | URL | Bytes | sha256 | Identified as |
 |---|---|---|---|---|
@@ -103,11 +103,18 @@ Nothing was opened. `../vmlinuxkit/docs/inputs.md` section 5 (read 2026-12-05; n
 checksum files, and says which of them carry Rock Ridge or El Torito was not read. The real-input rows in `ROADMAP.md`
 (R1 to R5) wait on the owner.
 
+## Where real images differ from the drafts (2026-12-13)
+
+The Alpine virt and Debian mini ISOs declare `RRIP_1991A` and record `PX` entries of 36 bytes, without the file serial
+number that draft 1.12 §4.1.1 puts in a 44-byte entry. Tiny Core declares `RRIP_1991A` too and records 44. Both
+lengths are read. Tiny Core also records an `RR` entry, which draft 1.12 does not define; it is ignored.
+
 ## Checked against real images (2026-12-13)
 
 With Rock Ridge names, `isokit` and Windows `tar.exe` (libarchive) agree on all three downloaded ISOs: the same entry
 paths (Tiny Core 11, Alpine virt 122, Debian mini 304) and identical bytes for every non-empty file (9, 113, 297). All
-three carry the `SP` indicator with a skip of 0.
+three carry the `SP` indicator with a skip of 0. Mode, uid and gid agree with `tar.exe` for every entry. None has a
+symbolic link or a relocated directory.
 
 ## Not read
 
