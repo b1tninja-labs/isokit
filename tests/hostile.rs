@@ -4,11 +4,22 @@
 mod common;
 
 use common::{SECTOR, ce, nm, susp_volume, volume};
-use isokit::Iso;
+use isokit::{Iso, PathTableOccurrence};
 
 /// Open, walk the tree and read every file; ignore every result, but never panic.
 fn exercise(bytes: &[u8]) {
     let Ok(iso) = Iso::open(bytes) else { return };
+    let _ = iso.boot_records();
+    let _ = iso.system_area();
+    for which in [
+        PathTableOccurrence::L,
+        PathTableOccurrence::LOptional,
+        PathTableOccurrence::M,
+        PathTableOccurrence::MOptional,
+    ] {
+        let _ = iso.path_table(which);
+    }
+    let _ = iso.check_path_tables();
     let mut stack = vec![iso.root().clone()];
     let mut seen = 0;
     while let Some(dir) = stack.pop() {
@@ -110,6 +121,40 @@ fn hostile_every_byte_of_the_system_use_fields_can_be_damaged() {
         for x in [0x00u8, 0x01, 0x04, 0x1C, 0x55, 0xFF] {
             let mut d = img.clone();
             d[at] = x;
+            exercise(&d);
+        }
+    }
+}
+
+#[test]
+fn hostile_every_byte_of_the_path_tables_can_be_damaged() {
+    let v = common::tree_volume(&common::TREE, &[0, 1, 2, 3, 4], true);
+    // The descriptor, the five directories and the four tables.
+    for sector in (16..17).chain(18..23).chain(23..27) {
+        for i in 0..SECTOR {
+            for x in [0x00u8, 0xFF, 0x55, 0x01] {
+                let mut d = v.img.clone();
+                d[sector * SECTOR + i] = x;
+                exercise(&d);
+            }
+        }
+    }
+    for n in (0..v.img.len()).step_by(97) {
+        exercise(&v.img[..n]);
+    }
+}
+
+#[test]
+fn hostile_every_byte_of_a_boot_record_can_be_damaged() {
+    let mut img = volume();
+    let mut boot = vec![0x41u8; SECTOR];
+    boot[0] = 0;
+    boot[1..6].copy_from_slice(b"CD001");
+    img.splice(17 * SECTOR..17 * SECTOR, boot);
+    for i in 0..SECTOR {
+        for x in [0x00u8, 0xFF, 0x55, 0x01] {
+            let mut d = img.clone();
+            d[17 * SECTOR + i] = x;
             exercise(&d);
         }
     }

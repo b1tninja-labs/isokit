@@ -4,6 +4,9 @@
 //! isokit info <image>            volume identifiers, sizes and the descriptor list
 //! isokit ls   <image> [path]     the entries of a directory (default: the root)
 //! isokit cat  <image> <path>     the bytes of one file on standard output
+//! isokit sysarea <image>         the 16 system-area sectors (32 768 bytes) on standard output
+//! isokit boot <image>            the boot records of the descriptor set
+//! isokit pt   <image>            the path table records, and where they disagree with the tree
 //! ```
 //!
 //! Exit status: 0 success, 1 the image or path is bad or unreadable, 2 usage.
@@ -12,7 +15,7 @@ use std::fs::File;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
-use isokit::{ByteSource, DirRecord, Error, Iso};
+use isokit::{ByteSource, DirRecord, Error, Iso, PathTableOccurrence};
 
 /// A file as a [`ByteSource`]: positioned reads, no seeking state.
 struct FileSource {
@@ -67,6 +70,53 @@ fn open(path: &str) -> Result<Iso<FileSource>, String> {
     let file = File::open(path).map_err(|e| format!("{path}: {e}"))?;
     let len = file.metadata().map_err(|e| format!("{path}: {e}"))?.len();
     Iso::open(FileSource { file, len }).map_err(|e| format!("{path}: {e}"))
+}
+
+/// `sysarea`, `boot` and `pt`: the structures that are not files.
+fn structures(cmd: &str, image: &str, out: &mut impl Write) -> Result<(), String> {
+    let w = |e: io::Error| e.to_string();
+    match cmd {
+        "sysarea" => {
+            let area = open(image)?.system_area().map_err(|e| e.to_string())?;
+            out.write_all(&area).map_err(w)
+        }
+        "boot" => {
+            for b in open(image)?.boot_records().map_err(|e| e.to_string())? {
+                writeln!(
+                    out,
+                    "sector {} version {} system {:?} id {:?} use {} bytes",
+                    b.sector,
+                    b.version,
+                    shown(&b.boot_system_id),
+                    shown(&b.boot_id),
+                    b.system_use.len()
+                )
+                .map_err(w)?;
+            }
+            Ok(())
+        }
+        _ => {
+            let iso = open(image)?;
+            for which in [PathTableOccurrence::L, PathTableOccurrence::M] {
+                let table = iso.path_table(which).map_err(|e| e.to_string())?;
+                for (i, r) in table.unwrap_or_default().iter().enumerate() {
+                    writeln!(
+                        out,
+                        "{which:?} {:>5} extent {:>8} parent {:>5} {}",
+                        i + 1,
+                        r.extent,
+                        r.parent,
+                        shown(&r.identifier)
+                    )
+                    .map_err(w)?;
+                }
+            }
+            for m in iso.check_path_tables().map_err(|e| e.to_string())? {
+                writeln!(out, "mismatch: {m:?}").map_err(w)?;
+            }
+            Ok(())
+        }
+    }
 }
 
 fn run(args: &[String]) -> Result<(), String> {
@@ -147,6 +197,9 @@ fn run(args: &[String]) -> Result<(), String> {
                 at += n as u64;
             }
         }
+        [cmd, image] if matches!(cmd.as_str(), "sysarea" | "boot" | "pt") => {
+            structures(cmd, image, out)
+        }
         _ => Err(String::new()),
     }
 }
@@ -156,7 +209,9 @@ fn main() -> ExitCode {
     match run(&args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(m) if m.is_empty() => {
-            eprintln!("usage: isokit info <image> | ls <image> [path] | cat <image> <path>");
+            eprintln!(
+                "usage: isokit info|sysarea|boot|pt <image> | ls <image> [path] | cat <image> <path>"
+            );
             ExitCode::from(2)
         }
         Err(m) => {

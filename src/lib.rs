@@ -22,22 +22,31 @@
 
 extern crate alloc;
 
+mod boot_record;
 mod dir;
 mod error;
 mod iso;
+mod path_table;
 mod rrip;
 mod source;
 mod susp;
+mod sysarea;
 mod volume;
 
+pub use boot_record::BootRecord;
 pub use dir::{DirRecord, FileFlags, FileSection};
 pub use error::Error;
 pub use iso::{Iso, MAX_DIR_BYTES};
+pub use path_table::{
+    MAX_PATH_RECORDS, MAX_PATH_TABLE_BYTES, MAX_TREE_BYTES, PathMismatch, PathMismatchKind,
+    PathRecord, PathTableOccurrence,
+};
 pub use rrip::{
     Attributes, MAX_LINK_BYTES, MAX_NAME_BYTES, PosixAttributes, RockRidgeEntry, TimeStamp, Times,
 };
 pub use source::ByteSource;
 pub use susp::{MAX_CONTINUATION_BYTES, MAX_CONTINUATIONS, Susp, SystemUseEntry};
+pub use sysarea::{SYSTEM_AREA_BYTES, SYSTEM_AREA_SECTORS};
 pub use volume::{DescriptorInfo, DescriptorKind, PrimaryVolume};
 
 /// The logical sector size this reader assumes (ECMA-119 7.1.2: 2 048 or larger; a CD-ROM image is

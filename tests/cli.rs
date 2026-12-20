@@ -64,3 +64,31 @@ fn cli_ls_shows_rock_ridge_names_and_masks_control_characters() {
     assert!(out.contains("SUSP, skip 0"), "{out}");
     std::fs::remove_file(img).unwrap();
 }
+
+#[test]
+fn cli_sysarea_boot_pt() {
+    let p = std::env::temp_dir().join(format!("isokit-test-{}-structures.iso", std::process::id()));
+    std::fs::write(
+        &p,
+        common::tree_volume(&common::TREE, &[0, 1, 2, 3, 4], false).img,
+    )
+    .unwrap();
+    let p = p.to_str().unwrap();
+    let (code, out) = run(&["sysarea", p]);
+    assert_eq!((code, out.len()), (0, 16 * 2048));
+    let (code, out) = run(&["boot", p]);
+    assert_eq!((code, out.len()), (0, 0));
+    let (code, out) = run(&["pt", p]);
+    let out = String::from_utf8(out).unwrap();
+    assert_eq!(code, 0);
+    assert!(
+        out.contains("L     4 extent       21 parent     2 CCC"),
+        "{out}"
+    );
+    assert!(
+        out.contains("M     5 extent       22 parent     3 CCC"),
+        "{out}"
+    );
+    assert!(!out.contains("mismatch"), "{out}");
+    std::fs::remove_file(p).unwrap();
+}
