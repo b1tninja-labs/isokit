@@ -2,7 +2,8 @@
 
 use alloc::vec::Vec;
 
-use crate::{ByteSource, DirRecord, Error, SECTOR_SIZE};
+use crate::text::{IdentifierField, TextField};
+use crate::{ByteSource, DateTime, DirRecord, Error, SECTOR_SIZE};
 
 /// Volume descriptors start at logical sector 16 (7.3, 7.7.2).
 pub(crate) const FIRST_DESCRIPTOR_SECTOR: u32 = 16;
@@ -81,6 +82,86 @@ pub struct PrimaryVolume {
     pub root: DirRecord,
     /// File structure version (BP 882), 1 for a primary volume descriptor.
     pub file_structure_version: u8,
+    /// Volume set identifier (BP 191 to 318), raw.
+    pub volume_set_id: [u8; 128],
+    /// Publisher identifier (BP 319 to 446), raw.
+    pub publisher_id: [u8; 128],
+    /// Data preparer identifier (BP 447 to 574), raw.
+    pub data_preparer_id: [u8; 128],
+    /// Application identifier (BP 575 to 702), raw.
+    pub application_id: [u8; 128],
+    /// Copyright file identifier (BP 703 to 739), raw.
+    pub copyright_file_id: [u8; 37],
+    /// Abstract file identifier (BP 740 to 776), raw.
+    pub abstract_file_id: [u8; 37],
+    /// Bibliographic file identifier (BP 777 to 813), raw.
+    pub bibliographic_file_id: [u8; 37],
+    /// Volume creation date and time (BP 814 to 830), the 17 bytes of Table 5 as recorded.
+    pub creation_date: [u8; 17],
+    /// Volume modification date and time (BP 831 to 847), raw.
+    pub modification_date: [u8; 17],
+    /// Volume expiration date and time (BP 848 to 864), raw.
+    pub expiration_date: [u8; 17],
+    /// Volume effective date and time (BP 865 to 881), raw.
+    pub effective_date: [u8; 17],
+}
+
+impl PrimaryVolume {
+    /// The volume creation date and time decoded; `None` when it is not specified. See
+    /// [`DateTime::from_volume_bytes`].
+    ///
+    /// # Errors
+    ///
+    /// [`Error::BadDateTime`] when the recorded bytes are not a date and time.
+    pub fn creation_time(&self) -> Result<Option<DateTime>, Error> {
+        DateTime::from_volume_bytes(&self.creation_date)
+    }
+
+    /// The volume modification date and time decoded; `None` when it is not specified.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::BadDateTime`] when the recorded bytes are not a date and time.
+    pub fn modification_time(&self) -> Result<Option<DateTime>, Error> {
+        DateTime::from_volume_bytes(&self.modification_date)
+    }
+
+    /// The date and time after which the volume may be regarded as obsolete; `None` when it is not
+    /// specified, which means it never is (9.4.29).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::BadDateTime`] when the recorded bytes are not a date and time.
+    pub fn expiration_time(&self) -> Result<Option<DateTime>, Error> {
+        DateTime::from_volume_bytes(&self.expiration_date)
+    }
+
+    /// The date and time from which the volume may be used; `None` when it is not specified, which
+    /// means at once (9.4.30).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::BadDateTime`] when the recorded bytes are not a date and time.
+    pub fn effective_time(&self) -> Result<Option<DateTime>, Error> {
+        DateTime::from_volume_bytes(&self.effective_date)
+    }
+
+    /// One of the identifier fields as text, to trim or to check.
+    #[must_use]
+    pub fn text(&self, field: IdentifierField) -> TextField<'_> {
+        let raw: &[u8] = match field {
+            IdentifierField::System => &self.system_id,
+            IdentifierField::Volume => &self.volume_id,
+            IdentifierField::VolumeSet => &self.volume_set_id,
+            IdentifierField::Publisher => &self.publisher_id,
+            IdentifierField::DataPreparer => &self.data_preparer_id,
+            IdentifierField::Application => &self.application_id,
+            IdentifierField::Copyright => &self.copyright_file_id,
+            IdentifierField::Abstract => &self.abstract_file_id,
+            IdentifierField::Bibliographic => &self.bibliographic_file_id,
+        };
+        TextField::of(raw, field)
+    }
 }
 
 /// 8.2.4: a 16-bit value recorded least significant byte first, then most significant first.
@@ -117,8 +198,8 @@ fn be32(b: &[u8]) -> u32 {
     u32::from_be_bytes([b[0], b[1], b[2], b[3]])
 }
 
-fn array32(b: &[u8]) -> [u8; 32] {
-    let mut a = [0u8; 32];
+fn array<const N: usize>(b: &[u8]) -> [u8; N] {
+    let mut a = [0u8; N];
     a.copy_from_slice(b);
     a
 }
@@ -142,8 +223,8 @@ fn parse_primary(d: &[u8; SECTOR_SIZE as usize]) -> Result<PrimaryVolume, Error>
         ));
     }
     Ok(PrimaryVolume {
-        system_id: array32(&d[8..40]),
-        volume_id: array32(&d[40..72]),
+        system_id: array(&d[8..40]),
+        volume_id: array(&d[40..72]),
         volume_space_size: both32(&d[80..88], "volume space size")?,
         volume_set_size: both16(&d[120..124], "volume set size")?,
         volume_sequence_number: both16(&d[124..128], "volume sequence number")?,
@@ -155,6 +236,17 @@ fn parse_primary(d: &[u8; SECTOR_SIZE as usize]) -> Result<PrimaryVolume, Error>
         path_table_m_optional: be32(&d[152..156]),
         root,
         file_structure_version: d[881],
+        volume_set_id: array(&d[190..318]),
+        publisher_id: array(&d[318..446]),
+        data_preparer_id: array(&d[446..574]),
+        application_id: array(&d[574..702]),
+        copyright_file_id: array(&d[702..739]),
+        abstract_file_id: array(&d[739..776]),
+        bibliographic_file_id: array(&d[776..813]),
+        creation_date: array(&d[813..830]),
+        modification_date: array(&d[830..847]),
+        expiration_date: array(&d[847..864]),
+        effective_date: array(&d[864..881]),
     })
 }
 

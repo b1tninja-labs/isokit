@@ -2,8 +2,8 @@
 
 use alloc::vec::Vec;
 
-use crate::Error;
 use crate::volume::{both16, both32};
+use crate::{DateTime, Error};
 
 /// The file flags byte of a directory record (10.1.7, Table 10).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -153,6 +153,16 @@ impl DirRecord {
         });
         self.system_use = next.system_use;
         Ok(())
+    }
+
+    /// The recording date and time decoded from [`recorded`](Self::recorded); `None` when it is not
+    /// specified. See [`DateTime::from_recording_bytes`].
+    ///
+    /// # Errors
+    ///
+    /// [`Error::BadDateTime`] when the recorded bytes are not a date and time.
+    pub fn recording_time(&self) -> Result<Option<DateTime>, Error> {
+        DateTime::from_recording_bytes(&self.recorded)
     }
 
     /// Whether the record identifies a directory.

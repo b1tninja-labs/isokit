@@ -43,6 +43,13 @@ pub enum Error {
     InvalidPath,
     /// The file section is recorded in interleaved mode (not built yet).
     Interleaved,
+    /// A date and time field has a byte or a value the tables do not allow (Table 5, Table 9).
+    BadDateTime(&'static str),
+    /// An identifier field holds a byte outside the character set the text names for it (8.4.1).
+    BadCharacter {
+        /// Offset of the first such byte in the field.
+        position: usize,
+    },
 }
 
 impl fmt::Display for Error {
@@ -65,6 +72,10 @@ impl fmt::Display for Error {
             Self::IsADirectory => f.write_str("is a directory"),
             Self::InvalidPath => f.write_str("invalid path"),
             Self::Interleaved => f.write_str("interleaved file section"),
+            Self::BadDateTime(w) => write!(f, "bad date and time: {w}"),
+            Self::BadCharacter { position } => {
+                write!(f, "character outside the allowed set at byte {position}")
+            }
         }
     }
 }
