@@ -42,13 +42,13 @@ by number. No layout, number or magic comes from memory: a row that needs one wa
 | 9.2 | `vd.boot-record`, `eltorito.catalog` | boot record frame: boot system identifier BP 8 to 39, boot identifier BP 40 to 71, system use BP 72 to 2 048; the text does not define the El Torito catalog |
 | 9.3 | `vd.scan` | terminator frame |
 | 9.4.1 to 9.4.31 | `vd.pvd`, `vd.datetime` | Table 4 positions; both-byte-order fields; path table locations (L little-endian, M big-endian); the 34-byte root record at BP 157 to 190; Table 5 date and time; file structure version at BP 882 |
-| 9.5 | `vd.supplementary` | supplementary (version 1) and enhanced (version 2) descriptors: volume flags BP 8, escape sequences BP 89 to 120 |
+| 9.5.1 to 9.5.21 | `vd.supplementary` | **read 2026-12-19**: Table 6 (BP positions, identical to the primary descriptor's except the listed fields), 9.5.2 (type 2), 9.5.3 (version 1 supplementary, 2 enhanced), 9.5.4 (volume flags BP 8: bit 0 set means an unregistered escape sequence; bits 1 to 7 reserved), 9.5.7 (escape sequences BP 89 to 120, without the escape character; the first starts at the first byte; unused bytes `(00)`; all `(00)` means ECMA-6 sets), 9.5.8 to 9.5.13 (path table size and the four locations, the root record), 9.4.31 (file structure version 1 for a supplementary, 2 for an enhanced descriptor), 8.4.4 (character sets of the directory hierarchy follow the descriptor) |
 | 10.1.1 to 10.1.14, 10.3 | `dir.record`, `dir.walk`, `path.lookup` | Table 8, flags in Table 10, the padding byte when LEN_FI is even, record order |
 | 10.4 | `pt.read` | Table 11 |
 | 10.5 | `dir.ear` | extended attribute record (read as a heading only) |
 | 11.2, 11.3 | none | levels of interchange; a reader accepts any level |
 | 8.5.1 NOTE | `dir.xa` | names CD-ROM XA as reference [3]; not located |
-| 15.5.3 ¶20 (Annex C) | `joliet.detect` | the Python project recorded that this annex calls itself a faithful copy of Microsoft's Joliet Specification, 1995, and names IEEE P1281 and P1282 (version 1.12, 1994) without their entry layouts; **not re-read here** |
+| 15.5.3 ¶20 (Annex C) | `joliet.detect`, `joliet.names` | **read 2026-12-19** from the extraction's section `15.5.3`, which holds Annexes A to C as one text: Annex B.2 (Joliet against this edition: escape sequences `(25 2F 40)`, `(25 2F 43)` or `(25 2F 45)` by UCS-2 level; volume flags bit 0 ZERO; c-characters most significant byte first; separators `(00 2E)` and `(00 3B)`; identifiers up to 128 bytes), and Annex C in full: C.3.1, C.4.1 (Table C.1: level 1 `(25)(2F)(40)`, level 2 `(25)(2F)(43)`, level 3 `(25)(2F)(45)`), C.4.2, C.4.4 (big endian), C.4.5 (code points not allowed), C.4.6 (special identifiers stay the single bytes `(00)` and `(01)`), C.4.7 (Table C.2), C.4.8, C.4.9.2 to C.4.9.5, C.5.3 (how SUSP and Rock Ridge integrate into Joliet is not defined). Annex C calls itself a faithful copy of the Joliet Specification of 1995; the Microsoft document itself was not found and not read |
 
 Local policy that is not in the text, so a caller is not surprised: the logical sector is fixed at 2 048 bytes and a
 block above 2 048 is refused (`vd.block-size`); a descriptor scan stops after 64 descriptors; a directory over 16 MiB is
@@ -64,7 +64,7 @@ either project. Fetching is owner decision D2.
 | System Use Sharing Protocol (SUSP), IEEE P1281, version 1.12, 1994 | `rrip.susp` | an Internet Archive mirror of the old Young Minds file, 74 471 bytes (URL not recorded there); `https://standards.ieee.org/standard/1281-1994.html` returned 404; `https://standards.ieee.org/ieee/1281/7166/` is an HTML catalogue page | **fetched 2026-12-05 (below); unread** |
 | Rock Ridge Interchange Protocol (RRIP), IEEE P1282, version 1.12, 1994 | `rrip.names`, `rrip.posix`, `rrip.symlink`, `rrip.relocation` | `https://people.freebsd.org/~emaste/rrip112.pdf`, 91 635 bytes; bitsavers, 174 807 bytes (a different file; URL not recorded there); `https://standards.ieee.org/ieee/1282/7167/` is an HTML catalogue page | **fetched 2026-12-05 (below); unread** |
 | "El Torito" Bootable CD-ROM Format Specification, Version 1.0, Phoenix Technologies and IBM, 25 January 1995 | `eltorito.catalog`, `eltorito.efi` | 74 514 bytes from bitsavers, a MIT course page and a University of Washington course page (URLs not recorded there); Intel's old copy returned 403 | **fetched 2026-12-05 (below); unread** |
-| Joliet Specification: CD-ROM Recording Spec ISO 9660:1988, Extensions for Unicode, Version 1, Microsoft, 1995 | `joliet.detect`, `joliet.names` | Annex C of ECMA-119 5th reproduces it (see the table above); no separate copy found | **Annex C not re-read here** |
+| Joliet Specification: CD-ROM Recording Spec ISO 9660:1988, Extensions for Unicode, Version 1, Microsoft, 1995 | `joliet.detect`, `joliet.names` | Annex C of ECMA-119 5th reproduces it (see the table above); no separate copy found | **Annex C read 2026-12-19; the Microsoft document itself was never found** |
 
 Until a row's document is read, the row stays `[open]` and its stub is ignored. No escape sequence, entry signature,
 catalog field offset or platform id is stated anywhere in this repository from memory.
@@ -145,3 +145,31 @@ descriptor bytes (`tar` does not show them).
 - ISO/IEC 9660:2023 itself, UDF (ECMA-167 is on disk as `D:\reference\ecma\167-3` and is `udfvol`'s), the CD-ROM XA
   specification, and ECMA-119 clauses 10.5 (extended attribute records), 7.9 and 7.10 beyond their headings.
 - Any real ISO. Every M1 test volume is built by `tests/common/mod.rs` from the clauses above.
+
+## Joliet and supplementary descriptors (2026-12-19)
+
+Read from `D:\reference\ecma\119-5.json` with a script outside the repository: sections `9.5.1` to `9.5.21`, `9.4.31`,
+`8.4.4`, `7.7.2`, `9.1.2` and `15.5.3` (Annexes A to C; Annex C starts about 7 600 characters into that section's text). Not
+confirmed by the text, so not built or only reported:
+
+- The length of an escape sequence after the first (ECMA-35 rules, not read here): only the first sequence of the field is
+  compared with Table C.1, so a Joliet sequence recorded after another one is not detected.
+- Whether an enhanced descriptor (version 2) can carry Joliet: Annex B.2 says Joliet is identified by the supplementary
+  descriptor, so a version 2 descriptor with the same bytes is reported as not Joliet (local policy).
+- The volume flags bit 0 is nominally ZERO for Joliet (C.4.2); a descriptor with it set is still reported as Joliet.
+- C.4.5 forbids `*`, `:`, `;`, `?` and `\` in a name besides control characters and `/`; a name with them is accepted
+  (`;` is separator 2 and must be), and only control characters and `/` are refused, so a name is one safe path component
+  (local policy, as for Rock Ridge).
+- Whether a Joliet descriptor may differ from the primary in volume space size or block size: Table 6 lists them as
+  fields of the descriptor; this reader requires them to be equal, because it checks Joliet extents against the primary's
+  bounds (local policy).
+- A name may be a UTF-16 surrogate pair (Annex C says UCS-2 only); a pair is decoded, an unpaired surrogate is an error.
+- Rock Ridge inside a Joliet tree: C.5.3 leaves it undefined, so no system use field of a Joliet record is read.
+
+Real images (2026-12-19, read only): `alpine-virt-3.25.0-x86_64.iso`, `Core-17.1.iso` and `debian-mini-amd64.iso` each have a
+type 2 descriptor at sector 18 (after the primary and the boot record), version 1, volume flags 0, escape sequences
+`25 2F 45` (UCS-2 level 3), file structure version 1, and a volume space size equal to the primary's. The Joliet listing
+(paths and sizes) equals the Rock Ridge listing of the primary tree on all three (122, 11 and 304 entries), the bytes of every
+file (114, 9, 298 files) are the same through both trees, and the paths equal what Windows `tar.exe` (bsdtar 3.8.9, libarchive)
+lists with `--options 'iso9660:!rockridge'`, plus its own `.` for the root. No image has level 1 or level 2, or a version 2
+descriptor; those are tested on built volumes only (names outside the basic multilingual plane were not looked for).

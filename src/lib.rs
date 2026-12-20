@@ -26,6 +26,7 @@ mod datetime;
 mod dir;
 mod error;
 mod iso;
+mod joliet;
 mod rrip;
 mod source;
 mod susp;
@@ -36,6 +37,8 @@ pub use datetime::DateTime;
 pub use dir::{DirRecord, FileFlags, FileSection};
 pub use error::Error;
 pub use iso::{Iso, MAX_DIR_BYTES};
+pub use joliet::decode_joliet_name;
+pub use joliet::{Joliet, JolietEntry, JolietLevel, NameSpace, SupplementaryVolume};
 pub use rrip::{
     Attributes, MAX_LINK_BYTES, MAX_NAME_BYTES, PosixAttributes, RockRidgeEntry, TimeStamp, Times,
 };

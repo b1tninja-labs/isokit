@@ -185,3 +185,5 @@ pub fn susp_volume(skip: u8, files: &[(&[u8], Vec<u8>)], area: &[u8]) -> Vec<u8>
     img[23 * SECTOR..23 * SECTOR + area.len()].copy_from_slice(area);
     img
 }
+
+pub mod joliet;
