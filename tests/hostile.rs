@@ -4,11 +4,12 @@
 mod common;
 
 use common::{SECTOR, ce, nm, susp_volume, volume};
-use isokit::Iso;
+use isokit::{Iso, NameSpace};
 
 /// Open, walk the tree and read every file; ignore every result, but never panic.
 fn exercise(bytes: &[u8]) {
     let Ok(iso) = Iso::open(bytes) else { return };
+    exercise_joliet(&iso);
     let mut stack = vec![iso.root().clone()];
     let mut seen = 0;
     while let Some(dir) = stack.pop() {
@@ -41,6 +42,41 @@ fn exercise(bytes: &[u8]) {
     }
     let _ = iso.lookup("BOOT/VMLINUZ");
     let _ = iso.lookup("README.TXT");
+}
+
+/// Walk the Joliet tree the same way: descriptors, listings, lookups in every order, reads.
+fn exercise_joliet(iso: &Iso<&[u8]>) {
+    let _ = iso.supplementary_volumes();
+    let Ok(Some(joliet)) = iso.joliet() else {
+        let _ = iso.lookup_in("README.TXT", &[NameSpace::Joliet, NameSpace::Iso]);
+        return;
+    };
+    let mut stack = vec![joliet.root().clone()];
+    let mut seen = 0;
+    while let Some(dir) = stack.pop() {
+        seen += 1;
+        if seen > 64 {
+            return;
+        }
+        let Ok(list) = iso.joliet_dir(&dir) else {
+            continue;
+        };
+        for e in list {
+            let _ = iso.joliet_lookup(&joliet, &e.name);
+            if e.record.is_directory() {
+                stack.push(e.record);
+            } else {
+                let _ = iso.read_file(&e.record, 1 << 20);
+            }
+        }
+    }
+    for p in ["Big", "Dir.ext/x", "dup", "README.TXT", "", "/"] {
+        let _ = iso.joliet_lookup(&joliet, p);
+        let _ = iso.lookup_in(
+            p,
+            &[NameSpace::RockRidge, NameSpace::Joliet, NameSpace::Iso],
+        );
+    }
 }
 
 #[test]
@@ -113,4 +149,39 @@ fn hostile_every_byte_of_the_system_use_fields_can_be_damaged() {
             exercise(&d);
         }
     }
+}
+
+#[test]
+fn hostile_every_truncation_of_a_joliet_volume_is_handled() {
+    let img = common::joliet::joliet_volume(&common::joliet::LEVEL_3, true);
+    for n in (0..img.len()).step_by(7) {
+        exercise(&img[..n]);
+    }
+}
+
+#[test]
+fn hostile_every_byte_of_the_joliet_sectors_can_be_damaged() {
+    let img = common::joliet::joliet_volume(&common::joliet::LEVEL_3, true);
+    // The supplementary descriptor, the primary root, the Joliet root and its subdirectory.
+    for sector in [17, 19, 20, 21] {
+        for i in 0..SECTOR {
+            for x in [0x00u8, 0xFF, 0x55, 0x01] {
+                let mut d = img.clone();
+                d[sector * SECTOR + i] = x;
+                exercise(&d);
+            }
+        }
+    }
+}
+
+#[test]
+fn hostile_a_joliet_directory_that_lists_itself_terminates() {
+    // `Dir.ext` (record 8 of the Joliet root, after `.`, `..` and six files) points back at the root extent.
+    let mut img = common::joliet::joliet_volume(&common::joliet::LEVEL_3, false);
+    let mut at = 20 * SECTOR;
+    for _ in 0..8 {
+        at += usize::from(img[at]);
+    }
+    img[at + 2..at + 10].copy_from_slice(&common::b32(20));
+    exercise(&img);
 }
