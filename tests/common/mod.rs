@@ -187,3 +187,100 @@ pub fn susp_volume(skip: u8, files: &[(&[u8], Vec<u8>)], area: &[u8]) -> Vec<u8>
 }
 
 pub mod joliet;
+
+/// One path table record (ECMA-119 10.4.1, Table 11): numbers least significant byte first, or most
+/// significant first for a type M table (7.9.3), and the padding byte after an odd identifier (10.4.7).
+pub fn path_record(big_endian: bool, ear: u8, extent: u32, parent: u16, id: &[u8]) -> Vec<u8> {
+    let mut r = vec![id.len() as u8, ear];
+    if big_endian {
+        r.extend_from_slice(&extent.to_be_bytes());
+        r.extend_from_slice(&parent.to_be_bytes());
+    } else {
+        r.extend_from_slice(&extent.to_le_bytes());
+        r.extend_from_slice(&parent.to_le_bytes());
+    }
+    r.extend_from_slice(id);
+    if id.len() % 2 == 1 {
+        r.push(0);
+    }
+    r
+}
+
+/// A volume with a directory tree and path tables, built from 7.9, 9.4 and 10.4.
+pub struct TreeVolume {
+    pub img: Vec<u8>,
+    /// Byte offsets of the type L, type M, optional type L and optional type M tables.
+    pub tables: [usize; 4],
+    /// The size of each table in bytes.
+    pub size: usize,
+}
+
+/// Byte offset of record `n` (from 1) of the table at `at`.
+pub fn path_record_at(img: &[u8], at: usize, n: usize) -> usize {
+    let mut pos = at;
+    for _ in 1..n {
+        let len = usize::from(img[pos]);
+        pos += 8 + len + len % 2;
+    }
+    pos
+}
+
+/// `dirs` lists the directories as (identifier, index of the parent); entry 0 is the root. Directory `i`
+/// is one sector at block `18 + i`. The path tables list the directories in `order` (indexes into
+/// `dirs`; the first must be the root) and a record's parent number is the position of its parent in
+/// `order`. Four tables follow the directories, one block each: L, M, optional L, optional M; the
+/// optional ones are named by the descriptor only when `optional`.
+pub fn tree_volume(dirs: &[(&[u8], usize)], order: &[usize], optional: bool) -> TreeVolume {
+    let n = dirs.len();
+    let mut sectors = Vec::new();
+    for i in 0..n {
+        let parent = dirs[i].1;
+        let mut records = vec![
+            rec(18 + i as u32, 2048, 2, &[0]),
+            rec(18 + parent as u32, 2048, 2, &[1]),
+        ];
+        for (j, d) in dirs.iter().enumerate().skip(1) {
+            if d.1 == i {
+                records.push(rec(18 + j as u32, 2048, 2, d.0));
+            }
+        }
+        sectors.extend(dir_extent(&records));
+    }
+    let table = |big: bool| {
+        let mut t = Vec::new();
+        for &i in order {
+            let parent = order.iter().position(|&p| p == dirs[i].1).unwrap() + 1;
+            let id: &[u8] = if i == 0 { &[0] } else { dirs[i].0 };
+            t.extend(path_record(big, 0, 18 + i as u32, parent as u16, id));
+        }
+        t
+    };
+    let (l, m) = (table(false), table(true));
+    let space = 22 + n as u32;
+    let mut d = pvd(space, &rec(18, 2048, 2, &[0]));
+    d[132..140].copy_from_slice(&b32(l.len() as u32));
+    d[140..144].copy_from_slice(&(18 + n as u32).to_le_bytes());
+    d[148..152].copy_from_slice(&(19 + n as u32).to_be_bytes());
+    if optional {
+        d[144..148].copy_from_slice(&(20 + n as u32).to_le_bytes());
+        d[152..156].copy_from_slice(&(21 + n as u32).to_be_bytes());
+    }
+    let mut img = vec![0u8; 16 * SECTOR];
+    img.extend(d);
+    img.extend(terminator());
+    img.extend(sectors);
+    let mut tables = [0; 4];
+    for (k, t) in [&l, &m, &l, &m].into_iter().enumerate() {
+        tables[k] = img.len();
+        img.extend(pad_to_sectors(t.clone()));
+    }
+    assert_eq!(img.len(), space as usize * SECTOR);
+    TreeVolume {
+        img,
+        tables,
+        size: l.len(),
+    }
+}
+
+/// The tree used by the path table tests: the root, `A` and `AB` below it, and a `CCC` below each of those.
+pub const TREE: [(&[u8], usize); 5] = [(b"", 0), (b"A", 0), (b"AB", 0), (b"CCC", 1), (b"CCC", 2)];

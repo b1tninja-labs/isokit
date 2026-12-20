@@ -5,8 +5,10 @@ kernel taken out of it. No dependencies, no `unsafe`, `#![no_std]` with `alloc`,
 
 Status: M1 and M2 are built. Reads the volume descriptor set, the primary volume descriptor, directories, files
 by Rock Ridge (POSIX) name or plain ISO name, Rock Ridge attributes, symbolic links (returned, never followed) and
-relocated deep directories, files in several sections (over 4 GiB), and bounded file reads. **Not built:** Joliet, path
-tables, decoded dates and sparse files.
+relocated deep directories, files in several sections (over 4 GiB), and bounded file reads. M3 (unreleased) adds
+decoded dates, the identifier text fields, supplementary descriptors and Joliet names, path tables checked against the
+directory tree, the boot record descriptor and the system area. **Not built:** extended attribute records, CD-ROM XA,
+interleaved files and sparse files.
 
 ## Use
 

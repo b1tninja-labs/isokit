@@ -7,8 +7,8 @@
 //! dependencies.
 //!
 //! It reads the primary volume descriptor, directory records, a path by name (the Rock Ridge name where the
-//! volume records one, else the ISO name), and bounded file reads. The other Rock Ridge entries, Joliet,
-//! and the path tables are rows of `ROADMAP.md` that are not built. The El Torito boot catalog is
+//! volume records one, else the ISO name), Rock Ridge attributes and links, Joliet names, dates, path tables, the boot
+//! record and system area, and bounded file reads. What is not built is listed in `ROADMAP.md`. The El Torito boot catalog is
 //! `bootkit`'s: [`Iso::read_sector_at`] hands it the bytes.
 //!
 //! ```
@@ -22,28 +22,37 @@
 
 extern crate alloc;
 
+mod boot_record;
 mod datetime;
 mod dir;
 mod error;
 mod iso;
 mod joliet;
+mod path_table;
 mod rrip;
 mod source;
 mod susp;
+mod sysarea;
 mod text;
 mod volume;
 
+pub use boot_record::BootRecord;
 pub use datetime::DateTime;
 pub use dir::{DirRecord, FileFlags, FileSection};
 pub use error::Error;
 pub use iso::{Iso, MAX_DIR_BYTES};
 pub use joliet::decode_joliet_name;
 pub use joliet::{Joliet, JolietEntry, JolietLevel, NameSpace, SupplementaryVolume};
+pub use path_table::{
+    MAX_PATH_RECORDS, MAX_PATH_TABLE_BYTES, MAX_TREE_BYTES, PathMismatch, PathMismatchKind,
+    PathRecord, PathTableOccurrence,
+};
 pub use rrip::{
     Attributes, MAX_LINK_BYTES, MAX_NAME_BYTES, PosixAttributes, RockRidgeEntry, TimeStamp, Times,
 };
 pub use source::ByteSource;
 pub use susp::{MAX_CONTINUATION_BYTES, MAX_CONTINUATIONS, Susp, SystemUseEntry};
+pub use sysarea::{SYSTEM_AREA_BYTES, SYSTEM_AREA_SECTORS};
 pub use text::{CharacterSet, IdentifierField, TextField};
 pub use volume::{DescriptorInfo, DescriptorKind, PrimaryVolume};
 

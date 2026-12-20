@@ -140,10 +140,30 @@ UTC (tar prints Dec 03 13:13, local UTC-8), Debian mini 2026-11-16 18:21:28 UTC 
 root 2015-10-28 08:39:26 at +1 hour (tar prints Oct 28 2015); the 17-byte creation dates were compared with the raw
 descriptor bytes (`tar` does not show them).
 
+## Read 2026-12-19 for `pt.read`, `sysarea.read` and `vd.boot-record` (M3)
+
+From `D:\reference\ecma\119-5.json` (the `primarysource` MCP was unavailable; read with a script, section `text` fields):
+7.2.1 (the system area is logical sectors 0 to 15 and its content is not specified), 7.3 (path tables are in the data area,
+each identified in a volume descriptor), 7.9.1 to 7.9.4 (records numbered from 1, the first is the root, a directory number
+is its record's number; the order of 7.9.2: level, then parent's number, then identifier padded on the right with filler;
+7.9.3: type L and type M tables, a group is one or two identical L and one or two identical M; 7.9.4: one group per
+hierarchy, named by its descriptor), 8.2.2 to 8.2.4 and 8.3.2 to 8.3.4 (the byte orders), 8.4.3.2 (filler is (20) in a
+primary or supplementary hierarchy), 8.6.2 (the root identifier is a single (00)), 9.2.1 to 9.2.7 (Table 2: boot system
+identifier BP 8 to 39, boot identifier BP 40 to 71, boot system use BP 72 to 2 048; version 1 is this standard's structure;
+the system use content is not specified), 9.4.14 to 9.4.18 (path table size, the four locations, which carry L or M numbers),
+10.4.1 to 10.4.7 (Table 11: LEN_DI at BP 1, extended attribute length BP 2, extent BP 3 to 6, parent number BP 7 to 8,
+identifier from BP 9, a (00) padding byte only when LEN_DI is odd). 7.9.5 (identical tables across a volume group) was
+read and is not built: the source is one volume. Not read: 7.10.
+
+Where the text is silent and this crate chose: a boot record whose version is not 1 is returned, not refused; a path table
+over 16 MiB or over 65 535 records (a parent number is 16 bits) is refused; the tree walk behind `check_path_tables` reads at
+most 64 MiB of directories; a path table record with `LEN_DI` 0 is refused (10.4.6 wants d-characters or a single (00)
+byte).
+
 ## Not read
 
 - ISO/IEC 9660:2023 itself, UDF (ECMA-167 is on disk as `D:\reference\ecma\167-3` and is `udfvol`'s), the CD-ROM XA
-  specification, and ECMA-119 clauses 10.5 (extended attribute records), 7.9 and 7.10 beyond their headings.
+  specification, and ECMA-119 clauses 10.5 (extended attribute records) and 7.10 beyond their headings.
 - Any real ISO. Every M1 test volume is built by `tests/common/mod.rs` from the clauses above.
 
 ## Joliet and supplementary descriptors (2026-12-19)

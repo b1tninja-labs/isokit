@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- M3 (2026-12-19), built by three agents in parallel and merged: decoded 7- and 17-byte dates and the identifier text
+  fields (`vd.datetime`, `vd.text-fields`); supplementary descriptors, Joliet detection (`Iso::joliet`, partial: only the
+  first escape sequence is compared) and Joliet names with an explicit `Iso::lookup_in` namespace order
+  (`vd.supplementary`, `joliet.detect`, `joliet.names`); path tables read and checked against the tree
+  (`pt.read`), the system area (`sysarea.read`) and boot record descriptors (`vd.boot-record`); `isokit sysarea`,
+  `boot` and `pt`. New `Error` variants `BadDateTime` and `BadCharacter`.
+
 ## 0.2.0 (published on crates.io)
 
 - The rest of Rock Ridge (2026-12-13): `Iso::attributes`, `Iso::symlink`, `Iso::rock_ridge_dir`, and `lookup` through

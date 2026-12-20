@@ -9,9 +9,9 @@ inputs needed), `docs/sources.md` (every source and its state). The stack layout
 Python reader `../iso9660` is a different project and is not edited from here.
 
 As of 2026-12-05 M0 (sources, plan, roadmap) and M1 (primary volume descriptor, directory records, path lookup, bounded
-reads) are done: 12 `[ok]` rows (one is the `cli` feature) and one `[part]`, each checked by mutation. Rock Ridge names (over SUSP) were built on
-2026-12-13; the rest of Rock Ridge followed the same day.
-Joliet is not built. The El Torito catalog is `bootkit`'s; do
+reads) were done with 12 `[ok]` rows. Rock Ridge (over SUSP) was built on 2026-12-13, the multi-extent and El Torito
+sector reads the same day; the M3 rows (dates, text fields, Joliet, path tables, boot record, system area) followed on
+2026-12-19. `ROADMAP.md` has the current count: measure it, do not trust this sentence. The El Torito catalog is `bootkit`'s; do
 not write a second parser here. Their documents are outside the repository, listed in
 `docs/sources.md` (ROADMAP D2). Do not write parser code for a row whose source is unread.
 

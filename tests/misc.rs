@@ -1,9 +1,14 @@
 //! Stubs for the open rows of `ROADMAP.md` named here; each is filled in when its row is built, never deleted.
 
+#![allow(clippy::cast_possible_truncation)]
+
 mod common;
 
 use common::{SECTOR, multi_volume, nm, sp, volume};
-use isokit::{CharacterSet, DateTime, Error, IdentifierField, Iso, TextField, TimeStamp};
+use isokit::{
+    ByteSource, CharacterSet, DateTime, Error, IdentifierField, Iso, PathTableOccurrence,
+    SYSTEM_AREA_BYTES, SYSTEM_AREA_SECTORS, TextField, TimeStamp,
+};
 
 #[test]
 fn file_multi_extent() {
@@ -676,17 +681,111 @@ fn vd_datetime_and_text_fields_on_a_real_image() {
     }
 }
 
-#[test]
-#[ignore = "vd.boot-record: not built (M3)"]
-fn vd_boot_record() {}
+/// A boot record descriptor (ECMA-119 9.2, Table 2): every byte from BP 8 on is its own value, so a field
+/// read from the wrong offset or of the wrong length shows.
+fn boot_descriptor(version: u8, fill: u8) -> Vec<u8> {
+    let mut d: Vec<u8> = (0..SECTOR).map(|i| (i as u8) ^ fill).collect();
+    d[0] = 0;
+    d[1..6].copy_from_slice(b"CD001");
+    d[6] = version;
+    d
+}
 
 #[test]
-#[ignore = "pt.read: not built (M3)"]
-fn pt_read() {}
+fn vd_boot_record() {
+    // Boot records in the set before the primary descriptor and after it; sectors 16 and 18.
+    let (first, second) = (boot_descriptor(1, 0x00), boot_descriptor(2, 0x5A));
+    let mut img = volume();
+    img.splice(16 * SECTOR..16 * SECTOR, first.clone());
+    img.splice(18 * SECTOR..18 * SECTOR, second.clone());
+    let iso = Iso::open(&img[..]).unwrap();
+    let got = iso.boot_records().unwrap();
+    assert_eq!(got.len(), 2);
+    for (record, (sector, raw, version)) in got.iter().zip([(16, &first, 1), (18, &second, 2)]) {
+        assert_eq!(record.sector, sector);
+        assert_eq!(record.version, version);
+        // BP 8 to 39, BP 40 to 71, BP 72 to 2 048.
+        assert_eq!(record.boot_system_id[..], raw[7..39]);
+        assert_eq!(record.boot_id[..], raw[39..71]);
+        assert_eq!(record.system_use.len(), 1977);
+        assert_eq!(record.system_use[..], raw[71..]);
+    }
+    // El Torito data is not parsed here: it is only bytes of the system use field.
+    let mut boot = boot_descriptor(1, 0);
+    boot[7..39].fill(b' ');
+    boot[7..30].copy_from_slice(b"EL TORITO SPECIFICATION");
+    boot[71..75].copy_from_slice(&21u32.to_le_bytes());
+    let mut img = volume();
+    img.splice(17 * SECTOR..17 * SECTOR, boot);
+    let got = Iso::open(&img[..]).unwrap().boot_records().unwrap();
+    assert_eq!(&got[0].boot_system_id[..23], b"EL TORITO SPECIFICATION");
+    assert_eq!(got[0].system_use[..4], 21u32.to_le_bytes());
+    // No boot record, no entry.
+    assert_eq!(
+        Iso::open(&volume()[..]).unwrap().boot_records().unwrap(),
+        []
+    );
+}
 
 #[test]
-#[ignore = "sysarea.read: not built (M3)"]
-fn sysarea_read() {}
+fn pt_read() {
+    // The whole row end to end; the cases are in `tests/path_table.rs`.
+    let v = common::tree_volume(&common::TREE, &[0, 1, 2, 3, 4], false);
+    let iso = Iso::open(&v.img[..]).unwrap();
+    let l = iso.path_table(PathTableOccurrence::L).unwrap().unwrap();
+    let m = iso.path_table(PathTableOccurrence::M).unwrap().unwrap();
+    assert_eq!(l, m);
+    assert_eq!(l.len(), 5);
+    assert_eq!(
+        (l[3].identifier.as_slice(), l[3].extent, l[3].parent),
+        (&b"CCC"[..], 21, 2)
+    );
+    assert_eq!(iso.check_path_tables().unwrap(), []);
+}
+
+#[test]
+fn sysarea_read() {
+    // Sixteen sectors, each a different byte, with the two bytes a master boot record ends in at 510.
+    let mut img = volume();
+    for (i, b) in img[..16 * SECTOR].iter_mut().enumerate() {
+        *b = (i / SECTOR) as u8 + 1;
+    }
+    img[510] = 0x55;
+    img[511] = 0xAA;
+    let iso = Iso::open(&img[..]).unwrap();
+    let area = iso.system_area().unwrap();
+    // Exactly logical sectors 0 to 15: not sector 16, the first descriptor.
+    assert_eq!(area.len(), 16 * SECTOR);
+    assert_eq!(SYSTEM_AREA_BYTES, 16 * SECTOR);
+    assert_eq!(SYSTEM_AREA_SECTORS, 16);
+    assert_eq!(area[..], img[..16 * SECTOR]);
+    assert_eq!(area[15 * SECTOR], 16);
+    assert_eq!(area[16 * SECTOR - 1], 16);
+    // Bytes, not a partition table: nothing in them is read.
+    assert_eq!(area[510..512], [0x55, 0xAA]);
+}
+
+/// A source that holds the image except that reads of the system area fail.
+struct Broken(Vec<u8>);
+
+impl ByteSource for Broken {
+    fn len(&self) -> u64 {
+        self.0.len() as u64
+    }
+
+    fn read_at(&self, offset: u64, buf: &mut [u8]) -> Result<(), Error> {
+        if offset < 16 * SECTOR as u64 {
+            return Err(Error::Source);
+        }
+        self.0[..].read_at(offset, buf)
+    }
+}
+
+#[test]
+fn sysarea_read_failures_are_errors() {
+    let iso = Iso::open(Broken(volume())).unwrap();
+    assert_eq!(iso.system_area(), Err(Error::Source));
+}
 
 #[test]
 #[ignore = "dir.ear: not built (M4)"]
