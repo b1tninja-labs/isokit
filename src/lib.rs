@@ -22,14 +22,17 @@
 
 extern crate alloc;
 
+mod datetime;
 mod dir;
 mod error;
 mod iso;
 mod rrip;
 mod source;
 mod susp;
+mod text;
 mod volume;
 
+pub use datetime::DateTime;
 pub use dir::{DirRecord, FileFlags, FileSection};
 pub use error::Error;
 pub use iso::{Iso, MAX_DIR_BYTES};
@@ -38,6 +41,7 @@ pub use rrip::{
 };
 pub use source::ByteSource;
 pub use susp::{MAX_CONTINUATION_BYTES, MAX_CONTINUATIONS, Susp, SystemUseEntry};
+pub use text::{CharacterSet, IdentifierField, TextField};
 pub use volume::{DescriptorInfo, DescriptorKind, PrimaryVolume};
 
 /// The logical sector size this reader assumes (ECMA-119 7.1.2: 2 048 or larger; a CD-ROM image is

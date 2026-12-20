@@ -116,6 +116,30 @@ paths (Tiny Core 11, Alpine virt 122, Debian mini 304) and identical bytes for e
 three carry the `SP` indicator with a skip of 0. Mode, uid and gid agree with `tar.exe` for every entry. None has a
 symbolic link or a relocated directory.
 
+## Read 2026-12-19 for `vd.datetime` and `vd.text-fields`
+
+From `D:\reference\ecma\119-5.json` (the `primarysource` MCP was unavailable; read with a script), by section id: 8.1.2 and
+8.1.3 (8-bit unsigned and signed numbers: the 7-byte date fields are unsigned, the offset byte is two's complement),
+8.4.1 (the a-characters and d-characters as IRV positions, 57 and 37 of them), 8.4.2 (c-, a1- and d1-characters: not
+implemented, they belong to Joliet), 8.4.3.1 and 8.4.3.2 (separators 2E and 3B; filler is 20 in a primary or
+supplementary descriptor), 8.4.4 (a/d-characters apply to the primary descriptor), 8.4.5 (characters are left-justified,
+filler on the right), Annex A.2 and A.3 (the tables of the two sets, read as the 8.4.1 position lists), 9.4.1 (Table 4
+byte positions of every field used), 9.4.6, 9.4.7, 9.4.20 to 9.4.26 (the character set of each field, the 5F file marker
+of 9.4.21 to 9.4.23, all filler meaning not identified), 9.4.27.1, 9.4.27.2 (Table 5), 9.4.28 to 9.4.30, 10.1.6 (Table 9).
+Clauses 7.1.1, 7.4.2 and 8.4.26 named in the task do not concern dates or identifiers (7.1.1 is the sector address,
+7.4.2 is interleaving, there is no 8.4.26) and were not used.
+
+Local policy that is not in the text: a date is checked against the ranges of Table 5 and Table 9 (month 1 to 12, day 1 to
+31), not against the length of the month; seventeen NUL bytes, which some writers record for "no date", are not digits and
+are a `BadDateTime` error from `DateTime::from_volume_bytes` (the volume still opens, the raw bytes stay in
+`PrimaryVolume`); the filler trimmed is the space only; a character outside the set is an error only from
+`TextField::validated`.
+
+Checked on the three real images (2026-12-19), with `tar.exe -tvf` for the root record's date: Alpine 2026-12-03 21:13:33
+UTC (tar prints Dec 03 13:13, local UTC-8), Debian mini 2026-11-16 18:21:28 UTC (tar prints Nov 16 10:21), Tiny Core
+root 2015-10-28 08:39:26 at +1 hour (tar prints Oct 28 2015); the 17-byte creation dates were compared with the raw
+descriptor bytes (`tar` does not show them).
+
 ## Not read
 
 - ISO/IEC 9660:2023 itself, UDF (ECMA-167 is on disk as `D:\reference\ecma\167-3` and is `udfvol`'s), the CD-ROM XA

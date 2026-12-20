@@ -5,7 +5,7 @@
 use alloc::vec::Vec;
 
 use crate::volume::both32;
-use crate::{DirRecord, Error, SystemUseEntry};
+use crate::{DateTime, DirRecord, Error, SystemUseEntry};
 
 /// Local policy, not in the text: the longest alternate name assembled.
 pub const MAX_NAME_BYTES: usize = 1024;
@@ -35,13 +35,27 @@ pub struct PosixAttributes {
 }
 
 /// One time stamp of a `TF` entry, as recorded in one of the two forms of ECMA-119 (10.1.6, 9.4.27.2);
-/// this crate does not decode them yet.
+/// [`decode`](Self::decode) turns it into a [`DateTime`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TimeStamp {
     /// The 7-byte form of a directory record.
     Short([u8; 7]),
     /// The 17-byte form of a volume descriptor.
     Long([u8; 17]),
+}
+
+impl TimeStamp {
+    /// The time stamp decoded; `None` when the form says the date and time are not specified.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::BadDateTime`] when the recorded bytes are not a date and time.
+    pub fn decode(&self) -> Result<Option<DateTime>, Error> {
+        match self {
+            Self::Short(raw) => DateTime::from_recording_bytes(raw),
+            Self::Long(raw) => DateTime::from_volume_bytes(raw),
+        }
+    }
 }
 
 /// The time stamps of the `TF` entries (4.1.6), local time.
