@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-21
+
 - M3 (2026-12-19), built by three agents in parallel and merged: decoded 7- and 17-byte dates and the identifier text
   fields (`vd.datetime`, `vd.text-fields`); supplementary descriptors, Joliet detection (`Iso::joliet`, partial: only the
   first escape sequence is compared) and Joliet names with an explicit `Iso::lookup_in` namespace order
