@@ -188,6 +188,46 @@ pub fn susp_volume(skip: u8, files: &[(&[u8], Vec<u8>)], area: &[u8]) -> Vec<u8>
 
 pub mod joliet;
 
+/// An extended attribute record (10.5, Table 12) of version 1 with the given application use and escape
+/// sequences; owner, group, permissions and every other field are zero, the dates sixteen zero digits.
+pub fn ear_record(application_use: &[u8], escapes: &[u8]) -> Vec<u8> {
+    let mut e = vec![0u8; 250];
+    for at in [10, 27, 44, 61] {
+        e[at..at + 16].fill(b'0');
+    }
+    e[180] = 1;
+    e[181] = escapes.len() as u8;
+    e[246..250].copy_from_slice(&b16(application_use.len() as u16));
+    e.extend_from_slice(application_use);
+    e.extend_from_slice(escapes);
+    e
+}
+
+/// [`volume`] with `README.TXT;1` behind an extended attribute record of `blocks` blocks: the record at
+/// block `23 - blocks`, the data at block 23 (over the last kernel block).
+pub fn ear_volume(record: &[u8], blocks: u8, flags: u8) -> Vec<u8> {
+    let at = 23 - usize::from(blocks);
+    let mut img = volume();
+    let root = dir_extent(&[
+        rec(18, 2048, 2, &[0]),
+        rec(18, 2048, 2, &[1]),
+        rec(19, 2048, 2, b"BOOT"),
+        rec_with(
+            at as u32,
+            README.len() as u32,
+            flags,
+            b"README.TXT;1",
+            blocks,
+            &[],
+        ),
+    ]);
+    img[18 * SECTOR..19 * SECTOR].copy_from_slice(&root);
+    img[at * SECTOR..24 * SECTOR].fill(0);
+    img[at * SECTOR..at * SECTOR + record.len()].copy_from_slice(record);
+    img[23 * SECTOR..23 * SECTOR + README.len()].copy_from_slice(README);
+    img
+}
+
 /// One path table record (ECMA-119 10.4.1, Table 11): numbers least significant byte first, or most
 /// significant first for a type M table (7.9.3), and the padding byte after an odd identifier (10.4.7).
 pub fn path_record(big_endian: bool, ear: u8, extent: u32, parent: u16, id: &[u8]) -> Vec<u8> {

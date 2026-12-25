@@ -4,10 +4,11 @@
 
 mod common;
 
-use common::{SECTOR, multi_volume, nm, sp, volume};
+use common::{SECTOR, b16, ear_record, ear_volume, multi_volume, nm, sp, volume};
 use isokit::{
-    ByteSource, CharacterSet, DateTime, Error, IdentifierField, Iso, PathTableOccurrence,
-    SYSTEM_AREA_BYTES, SYSTEM_AREA_SECTORS, TextField, TimeStamp,
+    ByteSource, CharacterSet, DateTime, DirRecord, Error, ExtendedAttributeRecord, FileFlags,
+    FileSection, IdentifierField, Iso, PathTableOccurrence, Permissions, SYSTEM_AREA_BYTES,
+    SYSTEM_AREA_SECTORS, TextField, TimeStamp,
 };
 
 #[test]
@@ -787,9 +788,372 @@ fn sysarea_read_failures_are_errors() {
     assert_eq!(iso.system_area(), Err(Error::Source));
 }
 
+/// Every field with a value that tells it apart (Table 12).
+fn full_ear() -> Vec<u8> {
+    let mut e = ear_record(b"APPL-USE", &[0x25, 0x2F, 0x45, 0, 0]);
+    e[0..4].copy_from_slice(&b16(0x0102));
+    e[4..8].copy_from_slice(&b16(0x0304));
+    e[8..10].copy_from_slice(&[0xBA, 0xAB]);
+    e[10..27].copy_from_slice(b"2001020304050607\x04");
+    e[27..44].copy_from_slice(b"2002030405060708\x08");
+    e[44..61].copy_from_slice(b"2003040506070809\x0C");
+    e[61..78].copy_from_slice(b"2004050607080910\x10");
+    e[78] = 2;
+    e[79] = 1;
+    e[80..84].copy_from_slice(&b16(0x0506));
+    e[84..116].fill(b'S');
+    e[84] = b'F';
+    e[115] = b'L';
+    e[116..180].fill(b'U');
+    e[116] = b'F';
+    e[179] = b'L';
+    e[182..246].fill(0xEE);
+    e
+}
+
+/// The record of `README.TXT` on a volume built by `ear_volume`.
+fn read_ear(img: &[u8]) -> Result<Option<ExtendedAttributeRecord>, Error> {
+    let iso = Iso::open(img).unwrap();
+    let file = iso.lookup("README.TXT").unwrap();
+    iso.extended_attribute_record(&file)
+}
+
 #[test]
-#[ignore = "dir.ear: not built (M4)"]
-fn dir_ear() {}
+fn dir_ear() {
+    let img = ear_volume(&full_ear(), 1, 0);
+    let e = read_ear(&img).unwrap().unwrap();
+    assert_eq!((e.owner, e.group), (0x0102, 0x0304));
+    assert_eq!(e.permissions, Permissions(0xBAAB));
+    assert_eq!(&e.creation_date, b"2001020304050607\x04");
+    assert_eq!(&e.modification_date, b"2002030405060708\x08");
+    assert_eq!(&e.expiration_date, b"2003040506070809\x0C");
+    assert_eq!(&e.effective_date, b"2004050607080910\x10");
+    assert_eq!(e.creation_time().unwrap().unwrap().year, 2001);
+    assert_eq!(e.modification_time().unwrap().unwrap().year, 2002);
+    assert_eq!(e.expiration_time().unwrap().unwrap().year, 2003);
+    assert_eq!(e.effective_time().unwrap().unwrap().year, 2004);
+    assert_eq!(
+        (e.record_format, e.record_attributes, e.record_length),
+        (2, 1, 0x0506)
+    );
+    assert_eq!(e.system_identifier[0], b'F');
+    assert_eq!(e.system_identifier[31], b'L');
+    assert_eq!(e.system_use[0], b'F');
+    assert_eq!(e.system_use[63], b'L');
+    assert_eq!(e.version, 1);
+    assert_eq!(e.application_use, b"APPL-USE");
+    assert_eq!(e.escape_sequences, [0x25, 0x2F, 0x45, 0, 0]);
+    // The file data follows the record.
+    let iso = Iso::open(&img[..]).unwrap();
+    let file = iso.lookup("README.TXT").unwrap();
+    assert_eq!(iso.read_file(&file, 100).unwrap(), common::README);
+}
+
+#[test]
+fn dir_ear_the_length_says_whether_there_is_one_not_the_flags() {
+    let iso_img = volume();
+    let iso = Iso::open(&iso_img[..]).unwrap();
+    let mut file = iso.lookup("README.TXT").unwrap();
+    for flags in [0, 0x08, 0x10, 0x18] {
+        file.flags.0 = flags;
+        assert_eq!(iso.extended_attribute_record(&file), Ok(None));
+    }
+    assert_eq!(iso.extended_attribute_record(iso.root()), Ok(None));
+    for flags in [0, 0x08, 0x10, 0x18] {
+        let img = ear_volume(&ear_record(&[], &[]), 1, flags);
+        let e = read_ear(&img).unwrap().unwrap();
+        assert!(e.application_use.is_empty() && e.escape_sequences.is_empty());
+        assert_eq!(e.creation_time(), Ok(None));
+    }
+}
+
+#[test]
+fn dir_ear_of_a_directory() {
+    let img = ear_volume(&full_ear(), 1, 0);
+    let iso = Iso::open(&img[..]).unwrap();
+    let mut boot = iso.lookup("BOOT").unwrap();
+    boot.extent = 22;
+    boot.extended_attribute_len = 1;
+    let e = iso.extended_attribute_record(&boot).unwrap().unwrap();
+    assert_eq!(e.owner, 0x0102);
+}
+
+#[test]
+fn dir_ear_flag_bits() {
+    for bit in 0..8 {
+        let flags = FileFlags(1 << bit);
+        assert_eq!(flags.has_record_format(), bit == 3);
+        assert_eq!(flags.is_protected(), bit == 4);
+    }
+}
+
+#[test]
+fn dir_ear_permission_bits() {
+    for bit in 0..16u16 {
+        let p = Permissions(1 << bit);
+        let may = [
+            p.system_may_read(),
+            p.system_may_execute(),
+            p.owner_may_read(),
+            p.owner_may_execute(),
+            p.group_may_read(),
+            p.group_may_execute(),
+            p.others_may_read(),
+            p.others_may_execute(),
+        ];
+        for (i, allowed) in may.into_iter().enumerate() {
+            assert_eq!(allowed, usize::from(bit) != 2 * i, "bit {bit}, {i}");
+        }
+    }
+    // Bit 0 is the least significant bit of byte position 10, the second byte of the field.
+    let mut e = ear_record(&[], &[]);
+    e[9] = 0x01;
+    let p = read_ear(&ear_volume(&e, 1, 0))
+        .unwrap()
+        .unwrap()
+        .permissions;
+    assert!(!p.system_may_read() && p.group_may_read());
+}
+
+#[test]
+fn dir_ear_flags_agree_or_not() {
+    let mut e = read_ear(&ear_volume(&ear_record(&[], &[]), 1, 0))
+        .unwrap()
+        .unwrap();
+    for (format, flags, agrees) in [
+        (0, 0, true),
+        (0, 0x08, false),
+        (1, 0, false),
+        (1, 0x08, true),
+        (200, 0x08, true),
+    ] {
+        e.record_format = format;
+        assert_eq!(e.agrees_with_record_flag(FileFlags(flags)), agrees);
+    }
+    // (owner, group, permissions, agrees with the flag set, agrees with it clear)
+    for (owner, group, permissions, set, clear) in [
+        (0, 0, 0xAAAA, false, true),
+        (0, 0, 0x0000, false, true),
+        (1, 1, 0xAAAB, true, false),
+        (1, 1, 0xEAAA, true, false),
+        (1, 1, 0xAAAA, false, false),
+        (0, 1, 0xAAAB, false, false),
+        (1, 0, 0xAAAB, false, false),
+        (0, 1, 0xAAAA, false, false),
+        (1, 0, 0xAAAA, false, false),
+        (0, 0, 0xAAAB, false, false),
+    ] {
+        (e.owner, e.group, e.permissions) = (owner, group, Permissions(permissions));
+        let what = (owner, group, permissions);
+        assert_eq!(
+            e.agrees_with_protection_flag(FileFlags(0x10)),
+            set,
+            "{what:?}"
+        );
+        assert_eq!(
+            e.agrees_with_protection_flag(FileFlags(0)),
+            clear,
+            "{what:?}"
+        );
+    }
+}
+
+#[test]
+fn dir_ear_version_and_numbers_are_checked() {
+    for version in [0, 2, 255] {
+        let mut e = ear_record(&[], &[]);
+        e[180] = version;
+        assert_eq!(
+            read_ear(&ear_volume(&e, 1, 0)),
+            Err(Error::BadRecord(
+                "extended attribute record version is not 1"
+            ))
+        );
+    }
+    for (at, what) in [
+        (0, "owner identification"),
+        (4, "group identification"),
+        (80, "record length"),
+        (246, "application use length"),
+    ] {
+        let mut e = ear_record(&[], &[]);
+        e[at] = 1;
+        assert_eq!(
+            read_ear(&ear_volume(&e, 1, 0)),
+            Err(Error::BothByteOrder(what))
+        );
+    }
+    // A date that is not one is an error of the date only.
+    let mut e = ear_record(&[], &[]);
+    e[10] = b'x';
+    let record = read_ear(&ear_volume(&e, 1, 0)).unwrap().unwrap();
+    assert_eq!(
+        record.creation_time(),
+        Err(Error::BadDateTime("not a digit"))
+    );
+}
+
+#[test]
+fn dir_ear_variable_part_must_fit_its_blocks() {
+    let past = Error::BadRecord("extended attribute record runs past its blocks");
+    for blocks in [1, 2] {
+        let room = usize::from(blocks) * SECTOR - 250;
+        for (application, escapes) in [(room, 0), (room - 255, 255)] {
+            let e = ear_record(&vec![7; application], &vec![9; escapes]);
+            let got = read_ear(&ear_volume(&e, blocks, 0)).unwrap().unwrap();
+            assert_eq!(got.application_use.len(), application);
+            assert_eq!(got.escape_sequences, vec![9; escapes]);
+        }
+        let mut e = ear_record(&vec![7; room], &[]);
+        e[181] = 1;
+        assert_eq!(read_ear(&ear_volume(&e, blocks, 0)), Err(past));
+        let mut e = ear_record(&[], &[]);
+        e[246..250].copy_from_slice(&b16(u16::try_from(room + 1).unwrap()));
+        assert_eq!(read_ear(&ear_volume(&e, blocks, 0)), Err(past));
+    }
+    let mut e = ear_record(&[], &[]);
+    e[246..250].copy_from_slice(&b16(u16::MAX));
+    assert_eq!(read_ear(&ear_volume(&e, 1, 0)), Err(past));
+}
+
+#[test]
+fn dir_ear_counts_blocks_of_the_volume_block_size() {
+    // Blocks of 512 bytes: every block number is four times the sector number.
+    let mut img = ear_volume(&ear_record(&[7; 262], &[]), 1, 0);
+    img[16 * SECTOR + 80..16 * SECTOR + 88].copy_from_slice(&common::b32(96));
+    img[16 * SECTOR + 128..16 * SECTOR + 132].copy_from_slice(&b16(512));
+    img[16 * SECTOR + 158..16 * SECTOR + 166].copy_from_slice(&common::b32(72));
+    let iso = Iso::open(&img[..]).unwrap();
+    let mut file = iso.root().clone();
+    file.flags.0 = 0;
+    file.extent = 88;
+    file.extended_attribute_len = 1;
+    let e = iso.extended_attribute_record(&file).unwrap().unwrap();
+    assert_eq!(e.application_use, [7; 262]);
+    // The volume ends after block 95: not after sector 95.
+    let mut past = file.clone();
+    past.extent = 96;
+    assert_eq!(
+        iso.extended_attribute_record(&past),
+        Err(Error::OutOfVolume)
+    );
+    img[22 * SECTOR + 246..22 * SECTOR + 250].copy_from_slice(&b16(263));
+    let iso = Iso::open(&img[..]).unwrap();
+    assert_eq!(
+        iso.extended_attribute_record(&file),
+        Err(Error::BadRecord(
+            "extended attribute record runs past its blocks"
+        ))
+    );
+}
+
+#[test]
+fn dir_ear_outside_the_volume_or_the_source() {
+    let img = ear_volume(&ear_record(b"A", &[]), 1, 0);
+    let iso = Iso::open(&img[..]).unwrap();
+    let mut file = iso.lookup("README.TXT").unwrap();
+    // The last block of the volume is 23.
+    file.extent = 23;
+    assert_eq!(
+        iso.extended_attribute_record(&file),
+        Err(Error::BadRecord(
+            "extended attribute record version is not 1"
+        ))
+    );
+    file.extended_attribute_len = 2;
+    assert_eq!(
+        iso.extended_attribute_record(&file),
+        Err(Error::OutOfVolume)
+    );
+    file.extended_attribute_len = 1;
+    file.extent = u32::MAX;
+    assert_eq!(
+        iso.extended_attribute_record(&file),
+        Err(Error::OutOfVolume)
+    );
+    // The source ends in the fixed part, then in the variable part.
+    for keep in [22 * SECTOR + 249, 22 * SECTOR + 250] {
+        assert_eq!(read_ear_truncated(&img, keep), Err(Error::Truncated));
+    }
+    assert!(
+        read_ear_truncated(&img, 22 * SECTOR + 251)
+            .unwrap()
+            .is_some()
+    );
+}
+
+/// Read the record of `README.TXT` from the first `keep` bytes of the image.
+fn read_ear_truncated(img: &[u8], keep: usize) -> Result<Option<ExtendedAttributeRecord>, Error> {
+    read_ear(&img[..keep])
+}
+
+#[test]
+fn dir_ear_of_a_file_in_several_sections_is_that_of_the_last() {
+    let mut img = ear_volume(&full_ear(), 1, 0);
+    let mut second = ear_record(&[], &[]);
+    second[0..4].copy_from_slice(&b16(77));
+    img[21 * SECTOR..21 * SECTOR + second.len()].copy_from_slice(&second);
+    let iso = Iso::open(&img[..]).unwrap();
+    let mut file = iso.lookup("README.TXT").unwrap();
+    let section = |extent, ear| FileSection {
+        extent,
+        extended_attribute_len: ear,
+        data_len: 0,
+        file_unit_size: 0,
+        interleave_gap: 0,
+        volume_sequence_number: 1,
+    };
+    let owner = |f: &DirRecord| iso.extended_attribute_record(f).map(|e| e.map(|e| e.owner));
+    assert_eq!(owner(&file), Ok(Some(0x0102)));
+    file.further_sections = vec![section(22, 1), section(21, 1)];
+    assert_eq!(owner(&file), Ok(Some(77)));
+    // No record with the last section: not specified, whatever the earlier ones have.
+    file.further_sections.push(section(21, 0));
+    assert_eq!(owner(&file), Ok(None));
+    file.further_sections = vec![section(21, 1)];
+    file.further_sections[0].volume_sequence_number = 2;
+    assert_eq!(
+        owner(&file),
+        Err(Error::BadRecord("file section on another volume"))
+    );
+}
+
+/// The real images, read only: `ISOKIT_REAL_ISO=<path to one .iso>`. Walks the primary and the Joliet tree
+/// and reports how many records carry an extended attribute record or set its two flags.
+#[test]
+#[ignore = "needs ISOKIT_REAL_ISO"]
+fn dir_ear_on_a_real_image() {
+    let Ok(path) = std::env::var("ISOKIT_REAL_ISO") else {
+        return;
+    };
+    let bytes = std::fs::read(path).unwrap();
+    let iso = Iso::open(&bytes[..]).unwrap();
+    let mut roots = vec![iso.root().clone()];
+    if let Some(joliet) = iso.joliet().unwrap() {
+        roots.push(joliet.root().clone());
+    }
+    let (mut records, mut with_ear, mut flagged) = (0, 0, 0);
+    for root in roots {
+        let mut seen = std::collections::BTreeSet::new();
+        let mut stack = vec![root];
+        while let Some(dir) = stack.pop() {
+            if !seen.insert(dir.extent) {
+                continue;
+            }
+            for r in iso.read_dir(&dir).unwrap() {
+                records += 1;
+                flagged += usize::from(r.flags.has_record_format() || r.flags.is_protected());
+                if iso.extended_attribute_record(&r).unwrap().is_some() {
+                    with_ear += 1;
+                }
+                if r.is_directory() && !r.is_self() && !r.is_parent() {
+                    stack.push(r);
+                }
+            }
+        }
+    }
+    println!("{records} records, {with_ear} with an extended attribute record, {flagged} flagged");
+}
 
 #[test]
 #[ignore = "dir.xa: not built (M4)"]
