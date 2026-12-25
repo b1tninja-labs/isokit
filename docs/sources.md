@@ -193,3 +193,19 @@ type 2 descriptor at sector 18 (after the primary and the boot record), version 
 file (114, 9, 298 files) are the same through both trees, and the paths equal what Windows `tar.exe` (bsdtar 3.8.9, libarchive)
 lists with `--options 'iso9660:!rockridge'`, plus its own `.` for the root. No image has level 1 or level 2, or a version 2
 descriptor; those are tested on built volumes only (names outside the basic multilingual plane were not looked for).
+
+## Read 2026-12-25 for `joliet.detect`, `rrip.susp` and `hostile.caps`
+
+ECMA-35, 6th edition, `D:\reference\ecma\35-6.json` (ref `ecma:35@6§<clause>`, read with a script): 6.2.2, 13.1 (an escape
+sequence is ESCAPE, any number of Intermediate bytes of column 02 and a Final Byte of columns 03 to 07 except 07/15), 13.2.1
+to 13.2.3, 13.3.1 to 13.3.3, 14.1, 14.3.1 to 14.3.3, 14.4.2, 14.5.2, 15.4.1 and 15.4.2. ECMA-119 5th: 9.5.7 again (the
+escape character is omitted, each sequence follows the one before, unused positions are `(00)`) and Annex C.4.1. This
+replaces the 2026-12-19 note that only the first sequence of the field is compared.
+
+SUSP draft 1.12 §4 to §6 and RRIP draft 1.12 §3.4, §4 and §4.3 again. `ER` (§5.5) is read. §5.5 and §5.6 tie the Extension
+Sequence Numbers of `ES` to the order of the `ER` entries without saying what number the first has, and neither draft has an
+example, so `ES` is not acted on. On the three real images the root `.` record holds one `ER`, `RRIP_1991A` version 1, and
+`isokit` reads it (`rockridge::susp_extension_references_real_image`).
+
+`hostile.caps` rests on no new source. Local policy added: `read_file` refuses a file whose sections sum to more than the
+source.
