@@ -6,8 +6,8 @@ use alloc::vec::Vec;
 use crate::susp::{self, Continuation};
 use crate::volume::{self, DescriptorInfo};
 use crate::{
-    Attributes, ByteSource, DirRecord, Error, MAX_CONTINUATION_BYTES, MAX_CONTINUATIONS,
-    PrimaryVolume, RockRidgeEntry, SECTOR_SIZE, Susp, SystemUseEntry, rrip,
+    Attributes, ByteSource, DirRecord, Error, ExtensionReference, MAX_CONTINUATION_BYTES,
+    MAX_CONTINUATIONS, PrimaryVolume, RockRidgeEntry, SECTOR_SIZE, Susp, SystemUseEntry, rrip,
 };
 
 /// Local policy, not in the text: the largest directory this reader will load (16 MiB). A directory is
@@ -170,16 +170,35 @@ impl<S: ByteSource> Iso<S> {
     ///
     /// Those of reading the first sector of the root directory.
     pub fn susp(&self) -> Result<Option<Susp>, Error> {
-        let root = &self.primary.root;
-        let start = self.data_range(root)?;
-        let mut sector = vec![0u8; root.data_len.min(SECTOR_SIZE) as usize];
-        self.source.read_at(start, &mut sector)?;
-        let (dot, _) = DirRecord::parse(&sector)?;
+        let dot = self.root_dot()?;
         Ok(if dot.is_self() {
             susp::indicator(&dot.system_use)
         } else {
             None
         })
+    }
+
+    /// The first record of the root directory, which is `.` on a volume that keeps to the text.
+    fn root_dot(&self) -> Result<DirRecord, Error> {
+        let root = &self.primary.root;
+        let start = self.data_range(root)?;
+        let mut sector = vec![0u8; root.data_len.min(SECTOR_SIZE) as usize];
+        self.source.read_at(start, &mut sector)?;
+        Ok(DirRecord::parse(&sector)?.0)
+    }
+
+    /// The extension specifications the volume declares: the `ER` entries of the root's `.` record, its
+    /// continuation areas included, in recorded order (SUSP 5.5). `susp` is what
+    /// [`susp`](Self::susp) returned. Entries of a version other than 1 are ignored. Nothing else in
+    /// this crate depends on them: Rock Ridge entries are read whatever `ER` says.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::BadSystemUse`] for an `ER` entry whose lengths do not add up to its own, and those of
+    /// [`system_use_entries`](Self::system_use_entries).
+    pub fn extensions(&self, susp: Susp) -> Result<Vec<ExtensionReference>, Error> {
+        let dot = self.root_dot()?;
+        susp::extension_references(&self.system_use_entries(susp, &dot)?)
     }
 
     /// The bytes a `CE` entry names, checked against the volume space and the source.
@@ -423,9 +442,19 @@ impl<S: ByteSource> Iso<S> {
         buf: &mut [u8],
     ) -> Result<usize, Error> {
         Self::check_file(rec)?;
+        self.read_sections(&self.sections(rec)?, offset, buf)
+    }
+
+    /// Fill `buf` from byte `offset` of the checked sections; returns how many bytes there were.
+    fn read_sections(
+        &self,
+        sections: &[(u64, u64)],
+        offset: u64,
+        buf: &mut [u8],
+    ) -> Result<usize, Error> {
         let mut skip = offset;
         let mut done = 0;
-        for (start, length) in self.sections(rec)? {
+        for &(start, length) in sections {
             if done == buf.len() {
                 break;
             }
@@ -447,18 +476,24 @@ impl<S: ByteSource> Iso<S> {
     ///
     /// # Errors
     ///
-    /// [`Error::TooLarge`] when the file is longer than `max_len`, and those of
-    /// [`read_file_at`](Self::read_file_at). Every extent is checked against the source before any
-    /// buffer is allocated.
+    /// [`Error::TooLarge`] when the file is longer than `max_len` or than the source (sections of a
+    /// crafted file can name the same blocks again and again), and those of
+    /// [`read_file_at`](Self::read_file_at). Every extent and the total are checked against the source
+    /// before the buffer is allocated.
     pub fn read_file(&self, rec: &DirRecord, max_len: u64) -> Result<Vec<u8>, Error> {
         Self::check_file(rec)?;
         if rec.size() > max_len {
             return Err(Error::TooLarge);
         }
-        self.sections(rec)?;
-        let len = usize::try_from(rec.size()).map_err(|_| Error::TooLarge)?;
+        // The buffer is sized from the checked sections, so it cannot be allocated without the checks.
+        let sections = self.sections(rec)?;
+        let total: u64 = sections.iter().map(|s| s.1).sum();
+        if total > self.source.len() {
+            return Err(Error::TooLarge);
+        }
+        let len = usize::try_from(total).map_err(|_| Error::TooLarge)?;
         let mut out = vec![0u8; len];
-        let n = self.read_file_at(rec, 0, &mut out)?;
+        let n = self.read_sections(&sections, 0, &mut out)?;
         out.truncate(n);
         Ok(out)
     }

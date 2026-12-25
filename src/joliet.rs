@@ -129,9 +129,10 @@ impl SupplementaryVolume {
         self.version == 2
     }
 
-    /// The UCS-2 level the escape sequences select, if they are one of the three of Table C.1. Only the
-    /// first escape sequence is looked at: 9.5.7 starts it at the first byte, and the length of a later
-    /// one depends on ECMA-35 rules this crate does not read. Only a supplementary descriptor
+    /// The UCS-2 level the escape sequences select: that of the first sequence in the field that is one
+    /// of the three of Table C.1. The sequences follow one another from the first byte (9.5.7), each as
+    /// ECMA-35 13.1 builds it without its escape character; a byte that cannot continue one ends the
+    /// walk, and so does the `(00)` of the unused positions. Only a supplementary descriptor
     /// (version 1) is a Joliet descriptor: Annex B.2 ties Joliet to it, so an enhanced descriptor
     /// with the same bytes returns `None`.
     #[must_use]
@@ -139,17 +140,34 @@ impl SupplementaryVolume {
         if self.version != 1 {
             return None;
         }
-        let seq = &self.escape_sequences[..3];
-        if seq == ESCAPE_LEVEL_1 {
-            Some(JolietLevel::Level1)
-        } else if seq == ESCAPE_LEVEL_2 {
-            Some(JolietLevel::Level2)
-        } else if seq == ESCAPE_LEVEL_3 {
-            Some(JolietLevel::Level3)
-        } else {
-            None
-        }
+        escape_sequences(&self.escape_sequences).find_map(|seq| {
+            if seq == ESCAPE_LEVEL_1 {
+                Some(JolietLevel::Level1)
+            } else if seq == ESCAPE_LEVEL_2 {
+                Some(JolietLevel::Level2)
+            } else if seq == ESCAPE_LEVEL_3 {
+                Some(JolietLevel::Level3)
+            } else {
+                None
+            }
+        })
     }
+}
+
+/// The escape sequences of an escape sequences field, in order, without their escape characters: any
+/// number of Intermediate bytes (column 02) and one Final Byte (columns 03 to 07 except 07/15), by
+/// ECMA-35 13.1. It ends at the first byte that fits neither, and at a sequence the field cuts short.
+fn escape_sequences(field: &[u8]) -> impl Iterator<Item = &[u8]> {
+    let mut rest = field;
+    core::iter::from_fn(move || {
+        let last = rest.iter().position(|b| !(0x20..=0x2F).contains(b))?;
+        if !(0x30..=0x7E).contains(&rest[last]) {
+            return None;
+        }
+        let (sequence, tail) = rest.split_at(last + 1);
+        rest = tail;
+        Some(sequence)
+    })
 }
 
 /// A Joliet tree: the supplementary descriptor that selects UCS-2 and the level it selects.

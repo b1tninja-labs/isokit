@@ -32,6 +32,50 @@ pub struct SystemUseEntry {
     pub data: Vec<u8>,
 }
 
+/// One `ER` entry (clause 5.5): an extension specification the directory hierarchy declares. The three
+/// strings are the bytes as recorded; their character sets are not checked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExtensionReference {
+    /// `EXT_ID`, the extension identifier.
+    pub identifier: Vec<u8>,
+    /// `EXT_DES`, the extension descriptor; may be empty.
+    pub descriptor: Vec<u8>,
+    /// `EXT_SRC`, the extension specification source.
+    pub source: Vec<u8>,
+    /// `EXT_VER`, the version of the extension.
+    pub version: u8,
+}
+
+/// The `ER` entries of version 1, in recorded order.
+pub(crate) fn extension_references(
+    entries: &[SystemUseEntry],
+) -> Result<Vec<ExtensionReference>, Error> {
+    let bad = Error::BadSystemUse("ER entry lengths do not add up");
+    let mut out = Vec::new();
+    for e in entries {
+        if e.signature != *b"ER" || e.version != 1 {
+            continue;
+        }
+        // LEN_ID, LEN_DES, LEN_SRC, EXT_VER, then the three strings; LEN_ER is exactly their sum.
+        let [id, des, src, version, rest @ ..] = e.data.as_slice() else {
+            return Err(bad);
+        };
+        let (id, des, src) = (usize::from(*id), usize::from(*des), usize::from(*src));
+        if rest.len() != id + des + src {
+            return Err(bad);
+        }
+        let (identifier, rest) = rest.split_at(id);
+        let (descriptor, source) = rest.split_at(des);
+        out.push(ExtensionReference {
+            identifier: identifier.to_vec(),
+            descriptor: descriptor.to_vec(),
+            source: source.to_vec(),
+            version: *version,
+        });
+    }
+    Ok(out)
+}
+
 /// Where a `CE` entry says the area goes on (clause 5.1).
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Continuation {

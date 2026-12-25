@@ -6,7 +6,8 @@ mod common;
 
 use common::{SECTOR, ce, nm, sp, sue, susp_volume, volume};
 use isokit::{
-    Attributes, Error, Iso, MAX_CONTINUATIONS, MAX_LINK_BYTES, MAX_NAME_BYTES, TimeStamp,
+    Attributes, Error, ExtensionReference, Iso, MAX_CONTINUATIONS, MAX_LINK_BYTES, MAX_NAME_BYTES,
+    TimeStamp,
 };
 
 fn cat(parts: &[Vec<u8>]) -> Vec<u8> {
@@ -100,6 +101,110 @@ fn susp_entries() {
     );
     // A skip past the field leaves nothing.
     assert_eq!(entries_of(200, pd, &[]), Ok(vec![]));
+}
+
+/// An `ER` entry (SUSP 5.5).
+fn er(id: &[u8], des: &[u8], src: &[u8], version: u8) -> Vec<u8> {
+    let lengths = [id.len(), des.len(), src.len()].map(|n| u8::try_from(n).unwrap());
+    let mut d = lengths.to_vec();
+    d.push(version);
+    d.extend([id, des, src].concat());
+    sue(*b"ER", &d)
+}
+
+/// A volume whose root `.` record holds `SP` and then `su`; block 23 holds `area`.
+fn with_dot(su: &[u8], area: &[u8]) -> Vec<u8> {
+    let mut img = susp_volume(0, &[], area);
+    let root = common::dir_extent(&[
+        common::rec_with(18, 2048, 2, &[0], 0, &[&sp(0), su].concat()),
+        common::rec(18, 2048, 2, &[1]),
+    ]);
+    img[18 * SECTOR..19 * SECTOR].copy_from_slice(&root);
+    img
+}
+
+fn extensions_of(img: &[u8]) -> Result<Vec<ExtensionReference>, Error> {
+    let iso = Iso::open(img).unwrap();
+    iso.extensions(iso.susp().unwrap().unwrap())
+}
+
+#[test]
+fn susp_extension_references() {
+    let second = er(b"SECOND", b"", b"", 7);
+    let su = cat(&[
+        er(b"RRIP_1991A", b"POSIX", b"SOURCE", 1),
+        ce(23, 0, u32::try_from(second.len()).unwrap()),
+    ]);
+    let got = extensions_of(&with_dot(&su, &second)).unwrap();
+    let want = [
+        ExtensionReference {
+            identifier: b"RRIP_1991A".to_vec(),
+            descriptor: b"POSIX".to_vec(),
+            source: b"SOURCE".to_vec(),
+            version: 1,
+        },
+        ExtensionReference {
+            identifier: b"SECOND".to_vec(),
+            descriptor: Vec::new(),
+            source: Vec::new(),
+            version: 7,
+        },
+    ];
+    assert_eq!(got, want);
+    // None declared.
+    assert_eq!(extensions_of(&with_dot(&[], &[])), Ok(Vec::new()));
+    // Another entry version, and another signature with the same shape, are not `ER` of this text.
+    let mut other = er(b"X", b"", b"", 1);
+    other[3] = 2;
+    let mut es = er(b"X", b"", b"", 1);
+    es[1] = b'X';
+    assert_eq!(
+        extensions_of(&with_dot(&cat(&[other, es]), &[])),
+        Ok(Vec::new())
+    );
+}
+
+#[test]
+fn susp_extension_references_are_those_of_the_root_dot_record() {
+    let img = susp_volume(0, &[(b"A.;1", er(b"X", b"", b"", 1))], &[]);
+    assert_eq!(extensions_of(&img), Ok(Vec::new()));
+}
+
+#[test]
+fn susp_extension_reference_lengths_must_add_up() {
+    let good = er(b"ID", b"DES", b"SRC", 1);
+    // Each of LEN_ID, LEN_DES and LEN_SRC one too long and one too short.
+    for at in 4..7 {
+        for x in [good[at] + 1, good[at] - 1] {
+            let mut bad = good.clone();
+            bad[at] = x;
+            let got = extensions_of(&with_dot(&bad, &[]));
+            assert!(matches!(got, Err(Error::BadSystemUse(_))), "{at} {x}");
+        }
+    }
+    // Too short to hold the four fixed bytes.
+    let got = extensions_of(&with_dot(&sue(*b"ER", &[0, 0, 0]), &[]));
+    assert!(matches!(got, Err(Error::BadSystemUse(_))));
+}
+
+/// The three downloaded ISOs each declare `RRIP_1991A` (`docs/sources.md`).
+#[test]
+#[ignore = "rrip.susp: needs a real ISO, ISOKIT_REAL_ISO=<path>"]
+fn susp_extension_references_real_image() {
+    let path = std::env::var("ISOKIT_REAL_ISO").unwrap();
+    let bytes = std::fs::read(path).unwrap();
+    let got = extensions_of(&bytes).unwrap();
+    for e in &got {
+        println!(
+            "{} version {}: {} / {}",
+            String::from_utf8_lossy(&e.identifier),
+            e.version,
+            String::from_utf8_lossy(&e.descriptor),
+            String::from_utf8_lossy(&e.source)
+        );
+    }
+    assert_eq!(got.len(), 1);
+    assert_eq!(got[0].identifier, b"RRIP_1991A");
 }
 
 #[test]

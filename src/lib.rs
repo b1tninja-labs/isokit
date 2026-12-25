@@ -53,7 +53,9 @@ pub use rrip::{
     Attributes, MAX_LINK_BYTES, MAX_NAME_BYTES, PosixAttributes, RockRidgeEntry, TimeStamp, Times,
 };
 pub use source::ByteSource;
-pub use susp::{MAX_CONTINUATION_BYTES, MAX_CONTINUATIONS, Susp, SystemUseEntry};
+pub use susp::{
+    ExtensionReference, MAX_CONTINUATION_BYTES, MAX_CONTINUATIONS, Susp, SystemUseEntry,
+};
 pub use sysarea::{SYSTEM_AREA_BYTES, SYSTEM_AREA_SECTORS};
 pub use text::{CharacterSet, IdentifierField, TextField};
 pub use volume::{DescriptorInfo, DescriptorKind, PrimaryVolume};

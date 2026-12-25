@@ -4,7 +4,7 @@
 mod common;
 
 use common::{SECTOR, ce, nm, susp_volume, volume};
-use isokit::{Iso, NameSpace, PathTableOccurrence};
+use isokit::{ByteSource, Error, Iso, NameSpace, PathTableOccurrence};
 
 /// Open, walk the tree and read every file; ignore every result, but never panic.
 fn exercise(bytes: &[u8]) {
@@ -34,6 +34,7 @@ fn exercise(bytes: &[u8]) {
         for r in list {
             let _ = iso.extended_attribute_record(&r);
             if let Ok(Some(susp)) = iso.susp() {
+                let _ = iso.extensions(susp);
                 let _ = iso.alternate_name(susp, &r);
                 let _ = iso.system_use_entries(susp, &r);
                 let _ = iso.attributes(susp, &r);
@@ -244,6 +245,129 @@ fn hostile_every_byte_of_a_boot_record_can_be_damaged() {
             let mut d = img.clone();
             d[17 * SECTOR + i] = x;
             exercise(&d);
+        }
+    }
+}
+
+/// A slice that counts the reads asked of it, so a test can tell a length refused by a check from one
+/// that only failed once the buffer was allocated and the source was asked for the bytes.
+struct Counting {
+    bytes: Vec<u8>,
+    reads: std::cell::Cell<usize>,
+}
+
+impl ByteSource for Counting {
+    fn len(&self) -> u64 {
+        self.bytes.len() as u64
+    }
+
+    fn read_at(&self, offset: u64, buf: &mut [u8]) -> Result<(), Error> {
+        self.reads.set(self.reads.get() + 1);
+        self.bytes.as_slice().read_at(offset, buf)
+    }
+}
+
+fn counting(bytes: Vec<u8>) -> Counting {
+    Counting {
+        bytes,
+        reads: std::cell::Cell::new(0),
+    }
+}
+
+/// `call` is refused with `want` and asks the source for nothing.
+fn refused_unread<T: std::fmt::Debug>(
+    source: &Counting,
+    want: &Error,
+    call: impl FnOnce() -> Result<T, Error>,
+) {
+    let before = source.reads.get();
+    assert_eq!(call().unwrap_err(), *want);
+    assert_eq!(source.reads.get(), before, "the source was asked");
+}
+
+#[test]
+fn hostile_a_length_past_the_source_is_refused_before_the_source_is_asked() {
+    // The volume says it is far larger than the source, so only the source length can refuse.
+    let mut img = susp_volume(0, &[(b"A.;1", ce(1000, 0, 28))], &[]);
+    img[16 * SECTOR + 80..16 * SECTOR + 88].copy_from_slice(&common::b32(u32::MAX));
+    let source = counting(img);
+    let iso = Iso::open(&source).unwrap();
+    let susp = iso.susp().unwrap().unwrap();
+    let list = iso.read_dir(iso.root()).unwrap();
+    let (dir, file) = (&list[2], &list[3]);
+    let gone = Error::Truncated;
+
+    let mut far = dir.clone();
+    far.extent = 1000;
+    refused_unread(&source, &gone, || iso.read_dir(&far));
+    // The directory cap: at it the source length decides, one byte past it the cap does.
+    far.data_len = isokit::MAX_DIR_BYTES;
+    refused_unread(&source, &gone, || iso.read_dir(&far));
+    far.data_len += 1;
+    refused_unread(&source, &Error::TooLarge, || iso.read_dir(&far));
+    let mut far = file.clone();
+    far.extent = 1000;
+    refused_unread(&source, &gone, || iso.read_file(&far, u64::MAX));
+    refused_unread(&source, &gone, || iso.read_file_at(&far, 0, &mut [0; 4]));
+    // A continuation area.
+    refused_unread(&source, &gone, || iso.system_use_entries(susp, file));
+    refused_unread(&source, &gone, || iso.read_sector_at(1000, 0, &mut [0; 4]));
+
+    // A root directory the source does not hold: `susp` and `extensions` refuse before reading.
+    let mut img = susp_volume(0, &[], &[]);
+    img.truncate(18 * SECTOR + 100);
+    let source = counting(img);
+    let iso = Iso::open(&source).unwrap();
+    refused_unread(&source, &gone, || iso.susp());
+    refused_unread(&source, &gone, || iso.extensions(susp));
+}
+
+#[test]
+fn hostile_a_length_past_the_volume_space_is_refused_before_the_source_is_asked() {
+    // Twenty-four blocks of volume in a longer source.
+    let mut img = susp_volume(0, &[(b"A.;1", ce(24, 0, 28))], &[]);
+    img.resize(40 * SECTOR, 0);
+    let source = counting(img);
+    let iso = Iso::open(&source).unwrap();
+    let susp = iso.susp().unwrap().unwrap();
+    let list = iso.read_dir(iso.root()).unwrap();
+    let out = Error::OutOfVolume;
+
+    let mut far = list[2].clone();
+    far.extent = 24;
+    refused_unread(&source, &out, || iso.read_dir(&far));
+    let mut far = list[3].clone();
+    far.extent = 24;
+    refused_unread(&source, &out, || iso.read_file(&far, u64::MAX));
+    refused_unread(&source, &out, || iso.system_use_entries(susp, &list[3]));
+}
+
+#[test]
+fn hostile_a_file_longer_than_the_source_is_not_allocated() {
+    // Sections that each lie inside the volume but name the same blocks: `extra` bytes over two
+    // copies of half the image.
+    let half = 12 * SECTOR as u32;
+    for (extra, fits) in [(0, true), (1, false)] {
+        let mut img = volume();
+        let mut records = vec![
+            common::rec(18, 2048, 2, &[0]),
+            common::rec(18, 2048, 2, &[1]),
+            common::rec(0, half, 0x80, b"BIG.;1"),
+        ];
+        records.push(common::rec(0, half + extra, 0, b"BIG.;1"));
+        img[18 * SECTOR..19 * SECTOR].copy_from_slice(&common::dir_extent(&records));
+        // The source holds the whole 24-block volume and nothing more.
+        let source = counting(img);
+        let iso = Iso::open(&source).unwrap();
+        let big = iso.read_dir(iso.root()).unwrap().pop().unwrap();
+        assert_eq!(big.size(), source.len() + u64::from(extra));
+        if fits {
+            assert_eq!(
+                iso.read_file(&big, u64::MAX).unwrap().len() as u64,
+                big.size()
+            );
+        } else {
+            refused_unread(&source, &Error::TooLarge, || iso.read_file(&big, u64::MAX));
         }
     }
 }

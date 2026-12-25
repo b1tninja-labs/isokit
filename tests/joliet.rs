@@ -205,6 +205,59 @@ fn joliet_detect_other_escape_sequences_are_not_joliet() {
     }
 }
 
+/// The level of a supplementary descriptor with this escape sequences field.
+fn level_of(field: &[u8]) -> Option<JolietLevel> {
+    let img = with_svd(&svd(1, 0, field, 26, &rec(20, 2048, 2, &[0])));
+    let iso = Iso::open(&img[..]).unwrap();
+    iso.joliet().unwrap().map(|j| j.level)
+}
+
+#[test]
+fn joliet_detect_walks_the_later_escape_sequences() {
+    // 9.5.7: each sequence begins right after the one before it; ECMA-35 13.1: Intermediate bytes of
+    // column 02 and a Final Byte of columns 03 to 07, so `41` alone, `28 42` and `24 29 43` are three.
+    let before: [&[u8]; 6] = [
+        &[0x41],
+        &[0x28, 0x42],
+        &[0x24, 0x29, 0x43],
+        &[0x20, 0x41], // the first Intermediate byte of the column
+        &[0x30],       // the first Final Byte
+        &[0x7E],       // the last Final Byte
+    ];
+    for head in before {
+        let field = [head, &LEVEL_2].concat();
+        assert_eq!(level_of(&field), Some(JolietLevel::Level2), "{field:02x?}");
+    }
+    // The first of two UCS-2 sequences wins.
+    let field = [&[0x28, 0x42][..], &LEVEL_3, &LEVEL_1].concat();
+    assert_eq!(level_of(&field), Some(JolietLevel::Level3));
+    // Three bytes that end at the last byte of the field.
+    let field = [&[0x41; 29][..], &LEVEL_1].concat();
+    assert_eq!(field.len(), 32);
+    assert_eq!(level_of(&field), Some(JolietLevel::Level1));
+}
+
+#[test]
+fn joliet_detect_a_sequence_is_compared_whole_and_a_bad_byte_ends_the_walk() {
+    let none: [&[u8]; 8] = [
+        &[0x28, 0x25, 0x2F, 0x45], // one sequence of four bytes
+        &[0x2F, 0x25, 0x2F, 0x40],
+        &[0x41, 0x00, 0x25, 0x2F, 0x45], // unused positions follow the last sequence
+        &[0x1F, 0x41, 0x25, 0x2F, 0x45], // neither Intermediate nor Final
+        &[0x7F, 0x25, 0x2F, 0x45],       // 07/15 is not a Final Byte
+        &[0x80, 0x25, 0x2F, 0x45],
+        &[0x1B, 0x25, 0x2F, 0x45], // the escape character is omitted from the field
+        &[0x28, 0x00, 0x25, 0x2F, 0x45], // a sequence cut short
+    ];
+    for field in none {
+        assert_eq!(level_of(field), None, "{field:02x?}");
+    }
+    // What came before a bad byte still counts, and a field of Intermediate bytes holds nothing.
+    let field = [&LEVEL_1[..], &[0x7F]].concat();
+    assert_eq!(level_of(&field), Some(JolietLevel::Level1));
+    assert_eq!(level_of(&[0x25; 32]), None);
+}
+
 #[test]
 fn joliet_detect_each_level_needs_all_three_bytes() {
     let root = rec(20, 2048, 2, &[0]);
