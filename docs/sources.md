@@ -45,7 +45,7 @@ by number. No layout, number or magic comes from memory: a row that needs one wa
 | 9.5.1 to 9.5.21 | `vd.supplementary` | **read 2026-12-19**: Table 6 (BP positions, identical to the primary descriptor's except the listed fields), 9.5.2 (type 2), 9.5.3 (version 1 supplementary, 2 enhanced), 9.5.4 (volume flags BP 8: bit 0 set means an unregistered escape sequence; bits 1 to 7 reserved), 9.5.7 (escape sequences BP 89 to 120, without the escape character; the first starts at the first byte; unused bytes `(00)`; all `(00)` means ECMA-6 sets), 9.5.8 to 9.5.13 (path table size and the four locations, the root record), 9.4.31 (file structure version 1 for a supplementary, 2 for an enhanced descriptor), 8.4.4 (character sets of the directory hierarchy follow the descriptor) |
 | 10.1.1 to 10.1.14, 10.3 | `dir.record`, `dir.walk`, `path.lookup` | Table 8, flags in Table 10, the padding byte when LEN_FI is even, record order |
 | 10.4 | `pt.read` | Table 11 |
-| 10.5 | `dir.ear` | extended attribute record (read as a heading only) |
+| 10.5 | `dir.ear` | extended attribute record, Table 12 and Table 13 (read 2026-12-25, below) |
 | 11.2, 11.3 | none | levels of interchange; a reader accepts any level |
 | 8.5.1 NOTE | `dir.xa` | names CD-ROM XA as reference [3]; not located |
 | 15.5.3 ¶20 (Annex C) | `joliet.detect`, `joliet.names` | **read 2026-12-19** from the extraction's section `15.5.3`, which holds Annexes A to C as one text: Annex B.2 (Joliet against this edition: escape sequences `(25 2F 40)`, `(25 2F 43)` or `(25 2F 45)` by UCS-2 level; volume flags bit 0 ZERO; c-characters most significant byte first; separators `(00 2E)` and `(00 3B)`; identifiers up to 128 bytes), and Annex C in full: C.3.1, C.4.1 (Table C.1: level 1 `(25)(2F)(40)`, level 2 `(25)(2F)(43)`, level 3 `(25)(2F)(45)`), C.4.2, C.4.4 (big endian), C.4.5 (code points not allowed), C.4.6 (special identifiers stay the single bytes `(00)` and `(01)`), C.4.7 (Table C.2), C.4.8, C.4.9.2 to C.4.9.5, C.5.3 (how SUSP and Rock Ridge integrate into Joliet is not defined). Annex C calls itself a faithful copy of the Joliet Specification of 1995; the Microsoft document itself was not found and not read |
@@ -163,7 +163,7 @@ byte).
 ## Not read
 
 - ISO/IEC 9660:2023 itself, UDF (ECMA-167 is on disk as `D:\reference\ecma\167-3` and is `udfvol`'s), the CD-ROM XA
-  specification, and ECMA-119 clauses 10.5 (extended attribute records) and 7.10 beyond their headings.
+  specification, and ECMA-119 clause 7.10 beyond 7.10.4 and 7.10.5.
 - Any real ISO. Every M1 test volume is built by `tests/common/mod.rs` from the clauses above.
 
 ## Joliet and supplementary descriptors (2026-12-19)
@@ -193,3 +193,20 @@ type 2 descriptor at sector 18 (after the primary and the boot record), version 
 file (114, 9, 298 files) are the same through both trees, and the paths equal what Windows `tar.exe` (bsdtar 3.8.9, libarchive)
 lists with `--options 'iso9660:!rockridge'`, plus its own `.` for the root. No image has level 1 or level 2, or a version 2
 descriptor; those are tested on built volumes only (names outside the basic multilingual plane were not looked for).
+
+## Read 2026-12-25 for `dir.ear`
+
+From `D:\reference\ecma\119-5.json` (the `primarysource` MCP was unavailable; read with a script), by section id: 7.4.1,
+7.4.2, 7.4.3.4, 7.4.4.1 to 7.4.4.4, 7.4.5, 7.4.6, 7.5.1, 8.4.4, 10.1.3, 10.1.7 (Table 10), 10.5.1 (Table 12) to 10.5.19
+(Table 13 is in 10.5.4) and 10.6; 7.10.4 and 7.10.5 where they name the record format. The numbers of 10.5 are in both byte
+orders (8.2.4) except the one-byte fields and the permissions, whose bit 0 is the least significant bit of byte position
+10, so it is read most significant byte first.
+
+Local policy that is not in the text: a record version other than 1 is refused, because 10.5.14 gives a meaning to 1 only;
+the record must fit the blocks the directory record assigns; all assigned blocks must lie in the volume space, and only
+the bytes of the record must be in the source; a flag that disagrees with the record is reported, not refused. The shared
+values of 10.6 across the sections of a file are not checked.
+
+Checked on the three real images (2026-12-25, read only), every directory of the primary and the Joliet tree and both
+root records: no record has an extended attribute record length or sets flag bit 3 or 4 (Tiny Core 17 records in each
+tree, Alpine virt 140, Debian mini 318). No real extended attribute record has been read.

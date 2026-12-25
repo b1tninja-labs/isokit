@@ -32,6 +32,7 @@ fn exercise(bytes: &[u8]) {
             continue;
         };
         for r in list {
+            let _ = iso.extended_attribute_record(&r);
             if let Ok(Some(susp)) = iso.susp() {
                 let _ = iso.alternate_name(susp, &r);
                 let _ = iso.system_use_entries(susp, &r);
@@ -212,6 +213,22 @@ fn hostile_every_byte_of_the_path_tables_can_be_damaged() {
     }
     for n in (0..v.img.len()).step_by(97) {
         exercise(&v.img[..n]);
+    }
+}
+
+#[test]
+fn hostile_every_byte_of_an_extended_attribute_record_can_be_damaged() {
+    let img = common::ear_volume(&common::ear_record(b"use", &[0x25, 0x2F, 0x45]), 1, 0x18);
+    // The root directory and the record.
+    for at in (18 * SECTOR..18 * SECTOR + 200).chain(22 * SECTOR..22 * SECTOR + 260) {
+        for x in [0x00u8, 0x01, 0x02, 0x80, 0x55, 0xFF] {
+            let mut d = img.clone();
+            d[at] = x;
+            exercise(&d);
+        }
+    }
+    for n in (22 * SECTOR..22 * SECTOR + 260).chain([img.len() - 1]) {
+        exercise(&img[..n]);
     }
 }
 
