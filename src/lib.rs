@@ -35,6 +35,7 @@ mod source;
 mod susp;
 mod sysarea;
 mod text;
+mod udf;
 mod volume;
 
 pub use boot_record::BootRecord;
@@ -58,6 +59,7 @@ pub use susp::{
 };
 pub use sysarea::{SYSTEM_AREA_BYTES, SYSTEM_AREA_SECTORS};
 pub use text::{CharacterSet, IdentifierField, TextField};
+pub use udf::{NsrIdentifier, UdfBridge};
 pub use volume::{DescriptorInfo, DescriptorKind, PrimaryVolume};
 
 /// The logical sector size this reader assumes (ECMA-119 7.1.2: 2 048 or larger; a CD-ROM image is

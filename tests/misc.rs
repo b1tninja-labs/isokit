@@ -1164,5 +1164,19 @@ fn dir_xa() {}
 fn file_interleaved() {}
 
 #[test]
-#[ignore = "udf.bridge: not built (M4)"]
-fn udf_bridge() {}
+fn udf_bridge() {
+    // The ISO set ends at sector 17; an extended area with an NSR descriptor follows (ECMA-167 2/8.3.1).
+    let mut img = volume();
+    img.truncate(18 * SECTOR);
+    for id in [b"BEA01", b"NSR02", b"TEA01"] {
+        let mut d = vec![0u8; SECTOR];
+        d[1..6].copy_from_slice(id);
+        d[6] = 1;
+        img.extend(d);
+    }
+    let bridge = Iso::open(&img[..]).unwrap().udf_bridge().unwrap().unwrap();
+    assert_eq!(
+        (bridge.nsr, bridge.sector),
+        (isokit::NsrIdentifier::Nsr02, 19)
+    );
+}

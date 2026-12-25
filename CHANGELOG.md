@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- M4 (2026-12-25): extended attribute records (`Iso::extended_attribute_record`), UDF bridge detection
+  (`Iso::udf_bridge`), the root's extension references (`Iso::extensions`), Joliet detection now walks every escape
+  sequence, and ignored real-image tests for Alpine and Debian.
+- Changed: `read_file` returns `TooLarge` when a file's sections add up to more than the source.
+
 ## 0.3.0 - 2026-12-21
 
 - M3 (2026-12-19), built by three agents in parallel and merged: decoded 7- and 17-byte dates and the identifier text

@@ -12,9 +12,10 @@ can be opened and its kernel, initrd and boot catalog taken out of it.
   plain ISO name, and bounded reads of a file.
 - **Built (M2):** what a Linux ISO needs. Rock Ridge (over SUSP): names, attributes, symbolic links and relocated
   directories; the sector reads an El Torito parser needs; files recorded in several sections.
-- **Built (M3, unreleased):** dates and identifier text fields, supplementary descriptors and Joliet names, path tables
+- **Built (M3):** dates and identifier text fields, supplementary descriptors and Joliet names, path tables
   (read and checked, never repaired), the boot record descriptor, and the system area handed to `diskkit`.
-- **Later (M4):** rare structures (extended attribute records, XA, interleaving), a UDF-bridge flag, the real-image rows.
+- **M4, in part:** extended attribute records, a UDF-bridge flag and the real-image tests are built. XA is blocked on a
+  reference and interleaving waits for a real volume that needs it.
 
 Every row, its source and its state is in `ROADMAP.md`.
 
