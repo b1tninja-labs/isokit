@@ -11,6 +11,7 @@ fn exercise(bytes: &[u8]) {
     let Ok(iso) = Iso::open(bytes) else { return };
     exercise_joliet(&iso);
     let _ = iso.boot_records();
+    let _ = iso.udf_bridge();
     let _ = iso.system_area();
     for which in [
         PathTableOccurrence::L,
@@ -228,5 +229,29 @@ fn hostile_every_byte_of_a_boot_record_can_be_damaged() {
             d[17 * SECTOR + i] = x;
             exercise(&d);
         }
+    }
+}
+
+#[test]
+fn hostile_every_byte_of_a_recognition_sequence_can_be_damaged() {
+    let mut img = volume();
+    img.truncate(18 * SECTOR);
+    for id in [b"BEA01", b"NSR03", b"TEA01"] {
+        let mut d = vec![0u8; SECTOR];
+        d[1..6].copy_from_slice(id);
+        d[6] = 1;
+        img.extend(d);
+    }
+    for sector in 18..21 {
+        for i in 0..16 {
+            for x in 0..=u8::MAX {
+                let mut d = img.clone();
+                d[sector * SECTOR + i] = x;
+                exercise(&d);
+            }
+        }
+    }
+    for n in (17 * SECTOR..img.len()).step_by(7) {
+        exercise(&img[..n]);
     }
 }

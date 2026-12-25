@@ -193,3 +193,32 @@ type 2 descriptor at sector 18 (after the primary and the boot record), version 
 file (114, 9, 298 files) are the same through both trees, and the paths equal what Windows `tar.exe` (bsdtar 3.8.9, libarchive)
 lists with `--options 'iso9660:!rockridge'`, plus its own `.` for the root. No image has level 1 or level 2, or a version 2
 descriptor; those are tested on built volumes only (names outside the basic multilingual plane were not looked for).
+
+## Read 2026-12-25 for `udf.bridge` (ECMA-167)
+
+From `D:\reference\ecma\167-3.json` (the `primarysource` MCP was unavailable; read with a script; the extraction's section
+`3.2` holds all of Part 2 as one text, and `9.1` to `9.1.5` are Part 3): Part 2 clauses 8.2, 8.3 (the volume recognition
+area starts at the first sector after byte 32 767, so sector 16 here), 8.3.1 (the sequence and its schema; the first sector
+that is not a valid descriptor ends it), 8.3.1.1 (the CD-ROM volume descriptor set is ECMA-119's), 8.4, 9.1 (structure type
+BP 0, standard identifier BP 1 to 5, version BP 6), 9.1.2 (the identifiers), 9.2 (`BEA01`), 9.3 (`TEA01`), 9.4 (`BOOT2`);
+Part 3 clause 9.1 (`NSR03`: type 0, version 1; it only indicates that a volume may have been recorded to Part 3). `NSR02`
+is from the 2nd edition, `D:\reference\ecma\ECMA-167_2nd_edition_december_1994.pdf` (`pdftotext -layout`), Part 2 9.1.2
+and Part 3 9.1 (type 0, version 1). ECMA-119's descriptor frame (BP 2 to 6 `CD001`, BP 7 version) is the same positions.
+Nothing past the recognition sequence was read for this crate: UDF stays `udfvol`'s.
+
+Where the text is silent and this crate chose: at most 64 sectors after the ISO terminator are read; only the type,
+identifier and version of a descriptor are looked at (the reserved bytes are not checked); `CD001`, `BOOT2` and `CDW02`
+descriptors are not checked for type or version.
+
+## Read 2026-12-25 for `real.alpine` and `real.debian`
+
+The kernel check in `tests/real.rs` is `boot_flag` 0xAA55 at 0x1FE and `header` `HdrS` at 0x202, from Linux
+`Documentation/arch/x86/boot.rst` at tag v6.18 (web-read,
+<https://raw.githubusercontent.com/torvalds/linux/v6.18/Documentation/arch/x86/boot.rst>). The boot catalog presence check is
+from `eltorito-1.0.pdf` (above): Figure 7 (the boot record's catalog pointer at bytes 0x47 to 0x4A) and Figure 2 (header ID
+01, key bytes 55 AA at 0x1E and 0x1F), read little-endian, which the three images bear out. Nothing else of the catalog is
+read here.
+
+Real images (2026-12-25, read only): both tests pass on their image. The kernel bytes read by this crate equal what Windows
+`tar.exe` extracts: Alpine `boot/vmlinuz-virt` 13 505 024 bytes, Debian mini `linux` 12 171 200 bytes. `udf_bridge`
+reports none on both. The Debian netinst (R3) is not present and was not run; `Core-17.1.iso` has no test of its own.
